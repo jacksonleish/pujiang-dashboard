@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>上海浦江商场 2026上半年销售数据看板</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: #f5f7fa; color: #333; }
+  .header { background: linear-gradient(135deg, #1a237e 0%, #283593 100%); color: white; padding: 24px 40px; }
+  .header h1 { font-size: 24px; font-weight: 600; }
+  .header p { font-size: 13px; opacity: 0.8; margin-top: 4px; }
+  .container { max-width: 1600px; margin: 0 auto; padding: 20px; }
+  .metrics-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 20px; }
+  .metric-card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid #1a237e; }
+  .metric-card .label { font-size: 12px; color: #888; margin-bottom: 8px; }
+  .metric-card .value { font-size: 24px; font-weight: 700; color: #1a237e; }
+  .metric-card .sub { font-size: 11px; color: #999; margin-top: 4px; }
+  .metric-card.green { border-left-color: #2e7d32; }
+  .metric-card.green .value { color: #2e7d32; }
+  .metric-card.orange { border-left-color: #e65100; }
+  .metric-card.orange .value { color: #e65100; }
+  .metric-card.blue { border-left-color: #0277bd; }
+  .metric-card.blue .value { color: #0277bd; }
+  .metric-card.purple { border-left-color: #6a1b9a; }
+  .metric-card.purple .value { color: #6a1b9a; }
+  .chart-row { display: grid; gap: 16px; margin-bottom: 16px; }
+  .chart-row.two { grid-template-columns: 1fr 1fr; }
+  .chart-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .chart-row.map { grid-template-columns: 1fr 1fr; }
+  .chart-box { background: white; border-radius: 8px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .chart-title { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 12px; display: flex; align-items: center; }
+  .chart-title::before { content: ''; display: inline-block; width: 3px; height: 14px; background: #1a237e; margin-right: 8px; border-radius: 2px; }
+  .click-hint { font-size: 11px; color: #999; margin-left: 8px; font-weight: 400; }
+  .chart { width: 100%; }
+  .map-container { position: relative; width: 100%; height: 480px; }
+  .map-svg { width: 100%; height: 100%; }
+  .district-bubble { cursor: pointer; transition: all 0.3s; }
+  .district-bubble:hover { opacity: 0.85; filter: brightness(1.1); }
+  .legend { display: flex; gap: 20px; justify-content: center; margin-top: 8px; font-size: 12px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .footer { text-align: center; padding: 20px; color: #999; font-size: 12px; }
+  .table-box { background: white; border-radius: 8px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #f0f4f8; padding: 10px 12px; text-align: left; font-weight: 600; color: #555; border-bottom: 2px solid #e0e0e0; }
+  th.amt { text-align: right; }
+  td { padding: 8px 12px; border-bottom: 1px solid #eee; }
+  tr:hover td { background: #f9f9f9; }
+  .amt { text-align: right; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .badge-new { background: #e3f2fd; color: #1565c0; }
+  .badge-old { background: #fff3e0; color: #e65100; }
+  .badge-mix { background: #f3e5f5; color: #6a1b9a; }
+
+  /* ====== 模态弹窗 ====== */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center; padding: 40px; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: white; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.25); max-width: 750px; width: 100%; max-height: 85vh; overflow: hidden; display: flex; flex-direction: column; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #e8e8e8; }
+  .modal-header h3 { font-size: 18px; color: #1a237e; margin: 0; }
+  .modal-close { width: 32px; height: 32px; border: none; background: #f5f5f5; border-radius: 50%; font-size: 18px; cursor: pointer; color: #666; display: flex; align-items: center; justify-content: center; transition: background 0.2s; }
+  .modal-close:hover { background: #e0e0e0; }
+  .modal-body { padding: 16px 24px; overflow-y: auto; flex: 1; }
+  .modal-tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 2px solid #e8e8e8; }
+  .modal-tab { padding: 8px 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: none; color: #888; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s; }
+  .modal-tab:hover { color: #1a237e; }
+  .modal-tab.active { color: #1a237e; border-bottom-color: #1a237e; }
+  .modal-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .modal-table th { background: #f0f4f8; padding: 8px 12px; text-align: left; font-weight: 600; color: #555; font-size: 12px; position: sticky; top: 0; z-index: 1; }
+  .modal-table th.amt { text-align: right; }
+  .modal-table td { padding: 7px 12px; border-bottom: 1px solid #f0f0f0; }
+  .modal-table tr:hover td { background: #fafbff; }
+  .modal-summary { background: #f0f4f8; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; font-size: 13px; color: #555; }
+  .modal-summary strong { color: #1a237e; }
+  .modal-empty { padding: 40px; text-align: center; color: #999; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>上海浦江商场 · 2026上半年销售数据看板</h1>
+  <p>按送货地址分析订单来源区域分布 · 新房vs二手房 · 板块/品牌/月度趋势 · 点击地图气泡或品牌柱可下钻查看明细</p>
+</div>
+
+<div class="container">
+
+  <!-- 汇总指标 -->
+  <div class="metrics-row">
+    <div class="metric-card">
+      <div class="label">总销售额</div>
+      <div class="value">¥6,608.4万</div>
+      <div class="sub">13,563笔订单</div>
+    </div>
+    <div class="metric-card blue">
+      <div class="label">送货订单金额</div>
+      <div class="value">¥5,646.8万</div>
+      <div class="sub">6,834笔 · 占比85.4%</div>
+    </div>
+    <div class="metric-card orange">
+      <div class="label">二手房订单</div>
+      <div class="value">¥5,015.0万</div>
+      <div class="sub">6,245笔 · 占送货88.8%</div>
+    </div>
+    <div class="metric-card green">
+      <div class="label">新房订单 (2025-2026交付)</div>
+      <div class="value">¥631.7万</div>
+      <div class="sub">589笔 · 占送货11.2%</div>
+    </div>
+    <div class="metric-card purple">
+      <div class="label">自提订单</div>
+      <div class="value">¥961.7万</div>
+      <div class="sub">6,729笔 · 占比14.6%</div>
+    </div>
+  </div>
+
+  <!-- 地图 + 区分布 -->
+  <div class="chart-row map">
+    <div class="chart-box">
+      <div class="chart-title">上海各区订单金额分布地图 <span class="click-hint">点击气泡查看板块明细</span></div>
+      <div class="map-container">
+        <svg class="map-svg" viewBox="0 0 600 520" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 100,200 Q 120,150 180,140 Q 240,130 280,150 Q 330,130 370,140 Q 430,150 470,170 Q 510,200 500,250 Q 510,300 480,340 Q 460,400 420,440 Q 370,480 310,480 Q 250,480 200,460 Q 150,440 120,400 Q 90,350 95,300 Q 85,250 100,200 Z"
+                fill="#f0f4f8" stroke="#cfd8dc" stroke-width="2" opacity="0.5"/>
+          <path d="M 200,100 Q 300,90 400,100 Q 500,110 550,100 L 560,60 L 200,50 Z" fill="#e3f2fd" opacity="0.3"/>
+          <text x="380" y="70" font-size="11" fill="#90a4ae">长 江</text>
+          <circle class="district-bubble" cx="310" cy="360" r="60.0" fill="#c62828" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('闵行区')"/>
+          <text x="310" y="296.0" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">闵行区</text>
+          <text x="310" y="364" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">3098万</text>
+          <circle class="district-bubble" cx="420" cy="300" r="31.0" fill="#ef6c00" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('浦东新区')"/>
+          <text x="420" y="265.0375384156614" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">浦东新区</text>
+          <text x="420" y="304" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">1099万</text>
+          <circle class="district-bubble" cx="290" cy="440" r="18.7" fill="#f9a825" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('奉贤区')"/>
+          <text x="290" y="417.2906256615056" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">奉贤区</text>
+          <text x="290" y="444" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">255万</text>
+          <circle class="district-bubble" cx="300" cy="300" r="18.2" fill="#f9a825" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('徐汇区')"/>
+          <text x="300" y="277.7652964761593" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">徐汇区</text>
+          <text x="300" y="304" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">223万</text>
+          <circle class="district-bubble" cx="260" cy="230" r="16.6" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('普陀区')"/>
+          <text x="260" y="209.41715474370363" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">普陀区</text>
+          <text x="260" y="234" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">109万</text>
+          <circle class="district-bubble" cx="370" cy="230" r="16.5" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('杨浦区')"/>
+          <text x="370" y="209.49320082611263" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">杨浦区</text>
+          <text x="370" y="234" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">104万</text>
+          <circle class="district-bubble" cx="310" cy="270" r="16.2" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('黄浦区')"/>
+          <text x="310" y="249.76112953373735" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">黄浦区</text>
+          <text x="310" y="274" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">85万</text>
+          <circle class="district-bubble" cx="260" cy="170" r="15.9" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('嘉定区')"/>
+          <text x="260" y="150.1288552942951" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">嘉定区</text>
+          <text x="260" y="174" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">60万</text>
+          <circle class="district-bubble" cx="290" cy="250" r="15.8" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('静安区')"/>
+          <text x="290" y="230.16544912601742" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">静安区</text>
+          <text x="290" y="254" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">57万</text>
+          <circle class="district-bubble" cx="250" cy="270" r="15.8" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('长宁区')"/>
+          <text x="250" y="250.19644783347195" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">长宁区</text>
+          <text x="250" y="274" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">55万</text>
+          <circle class="district-bubble" cx="350" cy="170" r="15.7" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('宝山区')"/>
+          <text x="350" y="150.2795937051282" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">宝山区</text>
+          <text x="350" y="174" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">50万</text>
+          <circle class="district-bubble" cx="160" cy="330" r="15.7" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('松江区')"/>
+          <text x="160" y="310.3084730638367" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">松江区</text>
+          <text x="160" y="334" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">48万</text>
+          <circle class="district-bubble" cx="340" cy="230" r="15.6" fill="#9ccc65" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('虹口区')"/>
+          <text x="340" y="210.36744485057358" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">虹口区</text>
+          <text x="340" y="234" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">44万</text>
+          <circle class="district-bubble" cx="180" cy="220" r="15.3" fill="#81c784" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('青浦区')"/>
+          <text x="180" y="200.65748366762327" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">青浦区</text>
+          <text x="180" y="224" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">24万</text>
+          <circle class="district-bubble" cx="160" cy="420" r="15.1" fill="#81c784" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('金山区')"/>
+          <text x="160" y="400.9210495382467" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">金山区</text>
+          <text x="160" y="424" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">5万</text>
+          <circle class="district-bubble" cx="340" cy="80" r="15.1" fill="#81c784" opacity="0.7" stroke="white" stroke-width="2" onclick="showDistrictModal('崇明区')"/>
+          <text x="340" y="60.94478217691251" font-size="11" font-weight="600" fill="#333" text-anchor="middle" style="pointer-events:none">崇明区</text>
+          <text x="340" y="84" font-size="10" fill="white" font-weight="600" text-anchor="middle" style="pointer-events:none">4万</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#c62828"></div> >1000万</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ef6c00"></div> 400-1000万</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f9a825"></div> 100-400万</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#9ccc65"></div> 50-100万</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#81c784"></div> <50万</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <div class="chart-title">各区销售额排名</div>
+      <div id="chart_district" class="chart" style="height:480px;"></div>
+      <div style="padding:8px 0 0 0; font-size:12px; color:#999;">注："未知"指送货地址未填写区名或路名，无法自动归类到对应区。</div>
+    </div>
+  </div>
+
+  <!-- 板块排行 + 新房vs二手房 -->
+  <div class="chart-row two">
+    <div class="chart-box">
+      <div class="chart-title">板块销售额排行 (Top 15)</div>
+      <div id="chart_plate" class="chart" style="height:450px;"></div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">新房 vs 二手房订单结构</div>
+      <div id="chart_new_old" class="chart" style="height:450px;"></div>
+    </div>
+  </div>
+
+  <!-- 月度趋势 + 品牌 -->
+  <div class="chart-row two">
+    <div class="chart-box">
+      <div class="chart-title">月度销售趋势</div>
+      <div id="chart_month" class="chart" style="height:380px;"></div>
+    </div>
+    <div class="chart-box">
+      <div class="chart-title">品牌销售额 Top 15 <span class="click-hint">点击品牌查看分布明细</span></div>
+      <div id="chart_brand" class="chart" style="height:380px;"></div>
+    </div>
+  </div>
+
+  <!-- 板块明细表 -->
+  <div class="table-box" style="margin-bottom:16px;">
+    <div class="chart-title">板块明细数据</div>
+    <table>
+      <thead><tr><th>排名</th><th>区</th><th>板块</th><th class="amt">订单数</th><th class="amt">销售额</th><th class="amt">新房订单</th><th class="amt">新房金额</th><th class="amt">二手房订单</th><th class="amt">二手房金额</th><th>类型</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>1</td><td>闵行区</td><td>浦江镇</td>
+          <td class="amt">2,692</td><td class="amt">¥21,084,116</td>
+          <td class="amt">427</td><td class="amt">¥4,631,310</td>
+          <td class="amt">2265</td><td class="amt">¥16,452,806</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>2</td><td>闵行区</td><td>吴泾板块</td>
+          <td class="amt">375</td><td class="amt">¥3,121,822</td>
+          <td class="amt">14</td><td class="amt">¥120,183</td>
+          <td class="amt">361</td><td class="amt">¥3,001,639</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>3</td><td>浦东新区</td><td>三林板块</td>
+          <td class="amt">388</td><td class="amt">¥2,869,778</td>
+          <td class="amt">24</td><td class="amt">¥287,368</td>
+          <td class="amt">364</td><td class="amt">¥2,582,410</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>4</td><td>闵行区</td><td>梅陇板块</td>
+          <td class="amt">322</td><td class="amt">¥2,516,819</td>
+          <td class="amt">30</td><td class="amt">¥292,264</td>
+          <td class="amt">292</td><td class="amt">¥2,224,555</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>5</td><td>浦东新区</td><td>周浦板块</td>
+          <td class="amt">271</td><td class="amt">¥2,030,156</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">271</td><td class="amt">¥2,030,156</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>6</td><td>奉贤区</td><td>南桥板块</td>
+          <td class="amt">208</td><td class="amt">¥1,673,564</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">208</td><td class="amt">¥1,673,564</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>7</td><td>浦东新区</td><td>康桥板块</td>
+          <td class="amt">117</td><td class="amt">¥1,252,469</td>
+          <td class="amt">42</td><td class="amt">¥328,367</td>
+          <td class="amt">75</td><td class="amt">¥924,102</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>8</td><td>闵行区</td><td>莘庄板块</td>
+          <td class="amt">102</td><td class="amt">¥1,044,863</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">102</td><td class="amt">¥1,044,863</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>9</td><td>闵行区</td><td>春申板块</td>
+          <td class="amt">70</td><td class="amt">¥762,808</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">70</td><td class="amt">¥762,808</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>10</td><td>浦东新区</td><td>航头板块</td>
+          <td class="amt">62</td><td class="amt">¥707,780</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">62</td><td class="amt">¥707,780</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>11</td><td>浦东新区</td><td>金桥板块</td>
+          <td class="amt">47</td><td class="amt">¥562,078</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">47</td><td class="amt">¥562,078</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>12</td><td>徐汇区</td><td>华泾板块</td>
+          <td class="amt">65</td><td class="amt">¥538,926</td>
+          <td class="amt">26</td><td class="amt">¥263,678</td>
+          <td class="amt">39</td><td class="amt">¥275,248</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>13</td><td>浦东新区</td><td>北蔡板块</td>
+          <td class="amt">60</td><td class="amt">¥533,053</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">60</td><td class="amt">¥533,053</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>14</td><td>闵行区</td><td>颛桥板块</td>
+          <td class="amt">58</td><td class="amt">¥520,747</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">58</td><td class="amt">¥520,747</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>15</td><td>徐汇区</td><td>龙华板块</td>
+          <td class="amt">26</td><td class="amt">¥473,016</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">26</td><td class="amt">¥473,016</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>16</td><td>奉贤区</td><td>柘林板块</td>
+          <td class="amt">11</td><td class="amt">¥468,843</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">11</td><td class="amt">¥468,843</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>17</td><td>徐汇区</td><td>徐家汇板块</td>
+          <td class="amt">48</td><td class="amt">¥448,574</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">48</td><td class="amt">¥448,574</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>18</td><td>闵行区</td><td>江川板块</td>
+          <td class="amt">25</td><td class="amt">¥447,733</td>
+          <td class="amt">8</td><td class="amt">¥206,024</td>
+          <td class="amt">17</td><td class="amt">¥241,709</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>19</td><td>浦东新区</td><td>惠南板块</td>
+          <td class="amt">34</td><td class="amt">¥406,789</td>
+          <td class="amt">2</td><td class="amt">¥14,918</td>
+          <td class="amt">32</td><td class="amt">¥391,871</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>20</td><td>黄浦区</td><td>打浦桥板块</td>
+          <td class="amt">43</td><td class="amt">¥398,060</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">43</td><td class="amt">¥398,060</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>21</td><td>闵行区</td><td>古美板块</td>
+          <td class="amt">59</td><td class="amt">¥390,206</td>
+          <td class="amt">3</td><td class="amt">¥23,088</td>
+          <td class="amt">56</td><td class="amt">¥367,118</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>22</td><td>闵行区</td><td>华漕板块</td>
+          <td class="amt">39</td><td class="amt">¥378,258</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">39</td><td class="amt">¥378,258</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>23</td><td>杨浦区</td><td>五角场板块</td>
+          <td class="amt">37</td><td class="amt">¥378,229</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">37</td><td class="amt">¥378,229</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+        <tr>
+          <td>24</td><td>杨浦区</td><td>东外滩板块</td>
+          <td class="amt">41</td><td class="amt">¥368,478</td>
+          <td class="amt">3</td><td class="amt">¥18,399</td>
+          <td class="amt">38</td><td class="amt">¥350,079</td>
+          <td><span class="badge badge-mix">混合</span></td></tr>
+        <tr>
+          <td>25</td><td>浦东新区</td><td>高行板块</td>
+          <td class="amt">44</td><td class="amt">¥364,376</td>
+          <td class="amt">0</td><td class="amt">¥0</td>
+          <td class="amt">44</td><td class="amt">¥364,376</td>
+          <td><span class="badge badge-old">二手房</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 新房项目 -->
+  <div class="table-box">
+    <div class="chart-title">新房项目订单占比分析 (2025-2026交付)</div>
+    <div id="chart_new_projects" class="chart" style="height:400px;"></div>
+  </div>
+
+</div>
+
+<!-- ====== 区→板块下钻弹窗 ====== -->
+<div class="modal-overlay" id="districtModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="districtModalTitle">板块明细</h3>
+      <button class="modal-close" onclick="closeDistrictModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-summary" id="districtModalSummary"></div>
+      <table class="modal-table" id="districtModalTable">
+        <thead><tr><th>板块</th><th class="amt">订单数</th><th class="amt">销售额</th><th class="amt">新房订单</th><th class="amt">新房金额</th><th class="amt">二手房订单</th><th class="amt">二手房金额</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="modal-empty" id="districtModalEmpty" style="display:none;">该区暂无板块明细数据</div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== 品牌下钻弹窗 ====== -->
+<div class="modal-overlay" id="brandModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="brandModalTitle">品牌分布明细</h3>
+      <button class="modal-close" onclick="closeBrandModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-summary" id="brandModalSummary"></div>
+      <div class="modal-tabs">
+        <button class="modal-tab active" id="brandTabDistrict" onclick="switchBrandTab('district')">按区查看</button>
+        <button class="modal-tab" id="brandTabPlate" onclick="switchBrandTab('plate')">按板块查看</button>
+      </div>
+      <table class="modal-table" id="brandModalTableDistrict">
+        <thead><tr><th>区</th><th class="amt">订单数</th><th class="amt">销售额</th><th class="amt">占比</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <table class="modal-table" id="brandModalTablePlate" style="display:none;">
+        <thead><tr><th>区</th><th>板块</th><th class="amt">订单数</th><th class="amt">销售额</th><th class="amt">占比</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="modal-empty" id="brandModalEmpty" style="display:none;">该品牌暂无下钻数据</div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  数据来源：浦江商场2026上半年销售单导出 · 地址匹配率约84% · 生成时间：2026-07-06 · 点击地图气泡查看板块下钻，点击品牌柱查看区域分布
+</div>
+
+<script>
+// ====== 下钻数据 ======
+var districtPlates = {"闵行区": [{"plate": "浦江镇", "amount": 21084116.0, "count": 2692, "new_amount": 4631310.0, "new_count": 427, "old_amount": 16452806.0, "old_count": 2265}, {"plate": "吴泾板块", "amount": 3121822.0, "count": 375, "new_amount": 120183.0, "new_count": 14, "old_amount": 3001639.0, "old_count": 361}, {"plate": "梅陇板块", "amount": 2516819.0, "count": 322, "new_amount": 292264.0, "new_count": 30, "old_amount": 2224555.0, "old_count": 292}, {"plate": "莘庄板块", "amount": 1044863.0, "count": 102, "new_amount": 0, "new_count": 0, "old_amount": 1044863.0, "old_count": 102}, {"plate": "春申板块", "amount": 762808.0, "count": 70, "new_amount": 0, "new_count": 0, "old_amount": 762808.0, "old_count": 70}, {"plate": "颛桥板块", "amount": 520747.0, "count": 58, "new_amount": 0, "new_count": 0, "old_amount": 520747.0, "old_count": 58}, {"plate": "江川板块", "amount": 447733.0, "count": 25, "new_amount": 206024.0, "new_count": 8, "old_amount": 241709.0, "old_count": 17}, {"plate": "古美板块", "amount": 390206.0, "count": 59, "new_amount": 23088.0, "new_count": 3, "old_amount": 367118.0, "old_count": 56}, {"plate": "华漕板块", "amount": 378258.0, "count": 39, "new_amount": 0, "new_count": 0, "old_amount": 378258.0, "old_count": 39}, {"plate": "七宝板块", "amount": 289408.0, "count": 34, "new_amount": 0, "new_count": 0, "old_amount": 289408.0, "old_count": 34}, {"plate": "马桥板块", "amount": 275577.0, "count": 39, "new_amount": 0, "new_count": 0, "old_amount": 275577.0, "old_count": 39}, {"plate": "虹桥镇", "amount": 134598.0, "count": 8, "new_amount": 0, "new_count": 0, "old_amount": 134598.0, "old_count": 8}, {"plate": "龙柏板块", "amount": 11900.0, "count": 1, "new_amount": 0, "new_count": 0, "old_amount": 11900.0, "old_count": 1}], "浦东新区": [{"plate": "三林板块", "amount": 2869778.0, "count": 388, "new_amount": 287368.0, "new_count": 24, "old_amount": 2582410.0, "old_count": 364}, {"plate": "周浦板块", "amount": 2030156.0, "count": 271, "new_amount": 0, "new_count": 0, "old_amount": 2030156.0, "old_count": 271}, {"plate": "康桥板块", "amount": 1252469.0, "count": 117, "new_amount": 328367.0, "new_count": 42, "old_amount": 924102.0, "old_count": 75}, {"plate": "航头板块", "amount": 707780.0, "count": 62, "new_amount": 0, "new_count": 0, "old_amount": 707780.0, "old_count": 62}, {"plate": "金桥板块", "amount": 562078.0, "count": 47, "new_amount": 0, "new_count": 0, "old_amount": 562078.0, "old_count": 47}, {"plate": "北蔡板块", "amount": 533053.0, "count": 60, "new_amount": 0, "new_count": 0, "old_amount": 533053.0, "old_count": 60}, {"plate": "惠南板块", "amount": 406789.0, "count": 34, "new_amount": 14918.0, "new_count": 2, "old_amount": 391871.0, "old_count": 32}, {"plate": "高行板块", "amount": 364376.0, "count": 44, "new_amount": 0, "new_count": 0, "old_amount": 364376.0, "old_count": 44}, {"plate": "浦东核心", "amount": 358659.0, "count": 56, "new_amount": 0, "new_count": 0, "old_amount": 358659.0, "old_count": 56}, {"plate": "花木板块", "amount": 318898.0, "count": 43, "new_amount": 0, "new_count": 0, "old_amount": 318898.0, "old_count": 43}, {"plate": "曹路板块", "amount": 285662.0, "count": 23, "new_amount": 0, "new_count": 0, "old_amount": 285662.0, "old_count": 23}, {"plate": "洋泾板块", "amount": 260110.0, "count": 31, "new_amount": 0, "new_count": 0, "old_amount": 260110.0, "old_count": 31}, {"plate": "张江板块", "amount": 228131.0, "count": 19, "new_amount": 0, "new_count": 0, "old_amount": 228131.0, "old_count": 19}, {"plate": "唐镇板块", "amount": 158571.0, "count": 13, "new_amount": 1491.0, "new_count": 1, "old_amount": 157080.0, "old_count": 12}, {"plate": "川沙板块", "amount": 134045.0, "count": 22, "new_amount": 0, "new_count": 0, "old_amount": 134045.0, "old_count": 22}, {"plate": "临港板块", "amount": 131496.0, "count": 10, "new_amount": 0, "new_count": 0, "old_amount": 131496.0, "old_count": 10}, {"plate": "南汇新城", "amount": 127910.0, "count": 17, "new_amount": 0, "new_count": 0, "old_amount": 127910.0, "old_count": 17}, {"plate": "塘桥板块", "amount": 75941.0, "count": 13, "new_amount": 0, "new_count": 0, "old_amount": 75941.0, "old_count": 13}, {"plate": "祝桥板块", "amount": 67492.0, "count": 15, "new_amount": 0, "new_count": 0, "old_amount": 67492.0, "old_count": 15}, {"plate": "宣桥板块", "amount": 65747.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 65747.0, "old_count": 11}, {"plate": "金杨板块", "amount": 21469.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 21469.0, "old_count": 2}, {"plate": "陆家嘴板块", "amount": 19102.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 19102.0, "old_count": 6}, {"plate": "外高桥板块", "amount": 9150.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 9150.0, "old_count": 2}], "奉贤区": [{"plate": "南桥板块", "amount": 1673564.0, "count": 208, "new_amount": 0, "new_count": 0, "old_amount": 1673564.0, "old_count": 208}, {"plate": "柘林板块", "amount": 468843.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 468843.0, "old_count": 11}, {"plate": "金汇板块", "amount": 175525.0, "count": 14, "new_amount": 0, "new_count": 0, "old_amount": 175525.0, "old_count": 14}, {"plate": "海湾板块", "amount": 131239.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 131239.0, "old_count": 11}, {"plate": "奉城板块", "amount": 104433.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 104433.0, "old_count": 11}], "徐汇区": [{"plate": "华泾板块", "amount": 538926.0, "count": 65, "new_amount": 263678.0, "new_count": 26, "old_amount": 275248.0, "old_count": 39}, {"plate": "龙华板块", "amount": 473016.0, "count": 26, "new_amount": 0, "new_count": 0, "old_amount": 473016.0, "old_count": 26}, {"plate": "徐家汇板块", "amount": 448574.0, "count": 48, "new_amount": 0, "new_count": 0, "old_amount": 448574.0, "old_count": 48}, {"plate": "斜土路板块", "amount": 261206.0, "count": 16, "new_amount": 0, "new_count": 0, "old_amount": 261206.0, "old_count": 16}, {"plate": "长桥板块", "amount": 219914.0, "count": 20, "new_amount": 0, "new_count": 0, "old_amount": 219914.0, "old_count": 20}, {"plate": "漕河泾板块", "amount": 123250.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 123250.0, "old_count": 11}, {"plate": "康健板块", "amount": 80150.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 80150.0, "old_count": 11}, {"plate": "田林板块", "amount": 75895.0, "count": 20, "new_amount": 0, "new_count": 0, "old_amount": 75895.0, "old_count": 20}, {"plate": "徐汇滨江", "amount": 5900.0, "count": 1, "new_amount": 0, "new_count": 0, "old_amount": 5900.0, "old_count": 1}], "黄浦区": [{"plate": "打浦桥板块", "amount": 398060.0, "count": 43, "new_amount": 0, "new_count": 0, "old_amount": 398060.0, "old_count": 43}, {"plate": "老西门板块", "amount": 299065.0, "count": 22, "new_amount": 0, "new_count": 0, "old_amount": 299065.0, "old_count": 22}, {"plate": "半淞园板块", "amount": 133840.0, "count": 19, "new_amount": 0, "new_count": 0, "old_amount": 133840.0, "old_count": 19}, {"plate": "豫园板块", "amount": 21897.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 21897.0, "old_count": 6}], "杨浦区": [{"plate": "五角场板块", "amount": 378229.0, "count": 37, "new_amount": 0, "new_count": 0, "old_amount": 378229.0, "old_count": 37}, {"plate": "东外滩板块", "amount": 368478.0, "count": 41, "new_amount": 18399.0, "new_count": 3, "old_amount": 350079.0, "old_count": 38}, {"plate": "控江路板块", "amount": 160931.0, "count": 19, "new_amount": 4471.0, "new_count": 1, "old_amount": 156460.0, "old_count": 18}, {"plate": "新江湾城板块", "amount": 41494.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 41494.0, "old_count": 5}, {"plate": "新江湾板块", "amount": 36459.0, "count": 7, "new_amount": 0, "new_count": 0, "old_amount": 36459.0, "old_count": 7}, {"plate": "四平路板块", "amount": 21564.0, "count": 9, "new_amount": 0, "new_count": 0, "old_amount": 21564.0, "old_count": 9}, {"plate": "中原板块", "amount": 20271.0, "count": 3, "new_amount": 0, "new_count": 0, "old_amount": 20271.0, "old_count": 3}, {"plate": "控江板块", "amount": 9883.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 9883.0, "old_count": 2}], "嘉定区": [{"plate": "安亭板块", "amount": 322672.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 322672.0, "old_count": 11}, {"plate": "南翔板块", "amount": 148855.0, "count": 23, "new_amount": 0, "new_count": 0, "old_amount": 148855.0, "old_count": 23}, {"plate": "江桥板块", "amount": 64888.0, "count": 9, "new_amount": 0, "new_count": 0, "old_amount": 64888.0, "old_count": 9}, {"plate": "嘉定新城", "amount": 46098.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 46098.0, "old_count": 5}, {"plate": "嘉定老城板块", "amount": 17199.0, "count": 4, "new_amount": 0, "new_count": 0, "old_amount": 17199.0, "old_count": 4}], "普陀区": [{"plate": "桃浦板块", "amount": 234300.0, "count": 9, "new_amount": 0, "new_count": 0, "old_amount": 234300.0, "old_count": 9}, {"plate": "武宁板块", "amount": 163800.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 163800.0, "old_count": 2}, {"plate": "真如板块", "amount": 152340.0, "count": 24, "new_amount": 0, "new_count": 0, "old_amount": 152340.0, "old_count": 24}, {"plate": "长风板块", "amount": 150816.0, "count": 12, "new_amount": 97000.0, "new_count": 5, "old_amount": 53816.0, "old_count": 7}, {"plate": "长征板块", "amount": 138795.0, "count": 12, "new_amount": 0, "new_count": 0, "old_amount": 138795.0, "old_count": 12}, {"plate": "万里板块", "amount": 85619.0, "count": 4, "new_amount": 0, "new_count": 0, "old_amount": 85619.0, "old_count": 4}, {"plate": "长寿路板块", "amount": 84139.0, "count": 11, "new_amount": 0, "new_count": 0, "old_amount": 84139.0, "old_count": 11}, {"plate": "宜川板块", "amount": 47981.0, "count": 4, "new_amount": 0, "new_count": 0, "old_amount": 47981.0, "old_count": 4}, {"plate": "曹杨板块", "amount": 18528.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 18528.0, "old_count": 5}, {"plate": "石泉板块", "amount": 13343.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 13343.0, "old_count": 2}], "静安区": [{"plate": "曹家渡板块", "amount": 216475.0, "count": 38, "new_amount": 0, "new_count": 0, "old_amount": 216475.0, "old_count": 38}, {"plate": "大宁板块", "amount": 140352.0, "count": 8, "new_amount": 0, "new_count": 0, "old_amount": 140352.0, "old_count": 8}, {"plate": "彭浦板块", "amount": 128797.0, "count": 13, "new_amount": 0, "new_count": 0, "old_amount": 128797.0, "old_count": 13}, {"plate": "共和新路板块", "amount": 41900.0, "count": 7, "new_amount": 0, "new_count": 0, "old_amount": 41900.0, "old_count": 7}, {"plate": "中兴路板块", "amount": 36997.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 36997.0, "old_count": 6}, {"plate": "闸北板块", "amount": 10000.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 10000.0, "old_count": 2}], "长宁区": [{"plate": "古北板块", "amount": 215709.0, "count": 8, "new_amount": 0, "new_count": 0, "old_amount": 215709.0, "old_count": 8}, {"plate": "天山板块", "amount": 123277.0, "count": 20, "new_amount": 0, "new_count": 0, "old_amount": 123277.0, "old_count": 20}, {"plate": "新华板块", "amount": 108179.0, "count": 19, "new_amount": 0, "new_count": 0, "old_amount": 108179.0, "old_count": 19}, {"plate": "虹桥板块", "amount": 57680.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 57680.0, "old_count": 6}, {"plate": "中山公园板块", "amount": 27169.0, "count": 8, "new_amount": 0, "new_count": 0, "old_amount": 27169.0, "old_count": 8}, {"plate": "仙霞板块", "amount": 21039.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 21039.0, "old_count": 6}, {"plate": "北新泾板块", "amount": 127.0, "count": 1, "new_amount": 0, "new_count": 0, "old_amount": 127.0, "old_count": 1}], "宝山区": [{"plate": "大场板块", "amount": 175462.0, "count": 16, "new_amount": 0, "new_count": 0, "old_amount": 175462.0, "old_count": 16}, {"plate": "大华板块", "amount": 72157.0, "count": 14, "new_amount": 0, "new_count": 0, "old_amount": 72157.0, "old_count": 14}, {"plate": "淞宝板块", "amount": 63374.0, "count": 8, "new_amount": 0, "new_count": 0, "old_amount": 63374.0, "old_count": 8}, {"plate": "罗店板块", "amount": 51936.0, "count": 10, "new_amount": 0, "new_count": 0, "old_amount": 51936.0, "old_count": 10}, {"plate": "顾村板块", "amount": 47400.0, "count": 4, "new_amount": 0, "new_count": 0, "old_amount": 47400.0, "old_count": 4}, {"plate": "宝山板块", "amount": 29488.0, "count": 4, "new_amount": 0, "new_count": 0, "old_amount": 29488.0, "old_count": 4}, {"plate": "杨行板块", "amount": 28026.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 28026.0, "old_count": 5}, {"plate": "上大板块", "amount": 19879.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 19879.0, "old_count": 5}, {"plate": "淞南板块", "amount": 8220.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 8220.0, "old_count": 2}], "虹口区": [{"plate": "四川北路板块", "amount": 162250.0, "count": 30, "new_amount": 1000.0, "new_count": 1, "old_amount": 161250.0, "old_count": 29}, {"plate": "凉城板块", "amount": 125935.0, "count": 16, "new_amount": 0, "new_count": 0, "old_amount": 125935.0, "old_count": 16}, {"plate": "江湾镇板块", "amount": 80800.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 80800.0, "old_count": 5}, {"plate": "曲阳板块", "amount": 66478.0, "count": 10, "new_amount": 0, "new_count": 0, "old_amount": 66478.0, "old_count": 10}], "松江区": [{"plate": "新桥板块", "amount": 160534.0, "count": 20, "new_amount": 0, "new_count": 0, "old_amount": 160534.0, "old_count": 20}, {"plate": "九亭板块", "amount": 122689.0, "count": 28, "new_amount": 0, "new_count": 0, "old_amount": 122689.0, "old_count": 28}, {"plate": "泗泾板块", "amount": 66047.0, "count": 10, "new_amount": 0, "new_count": 0, "old_amount": 66047.0, "old_count": 10}, {"plate": "松江新城", "amount": 65000.0, "count": 5, "new_amount": 0, "new_count": 0, "old_amount": 65000.0, "old_count": 5}, {"plate": "松江新城板块", "amount": 44775.0, "count": 10, "new_amount": 0, "new_count": 0, "old_amount": 44775.0, "old_count": 10}, {"plate": "松江老城", "amount": 17015.0, "count": 3, "new_amount": 0, "new_count": 0, "old_amount": 17015.0, "old_count": 3}], "青浦区": [{"plate": "青浦新城", "amount": 153209.0, "count": 27, "new_amount": 0, "new_count": 0, "old_amount": 153209.0, "old_count": 27}, {"plate": "徐泾板块", "amount": 34867.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 34867.0, "old_count": 6}, {"plate": "华新板块", "amount": 28879.0, "count": 3, "new_amount": 0, "new_count": 0, "old_amount": 28879.0, "old_count": 3}, {"plate": "赵巷板块", "amount": 18840.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 18840.0, "old_count": 2}], "金山区": [{"plate": "金山新城", "amount": 54351.0, "count": 6, "new_amount": 0, "new_count": 0, "old_amount": 54351.0, "old_count": 6}], "崇明区": [{"plate": "崇明新城", "amount": 28883.0, "count": 3, "new_amount": 0, "new_count": 0, "old_amount": 28883.0, "old_count": 3}, {"plate": "长兴岛", "amount": 8130.0, "count": 2, "new_amount": 0, "new_count": 0, "old_amount": 8130.0, "old_count": 2}, {"plate": "城桥板块", "amount": 1000.0, "count": 1, "new_amount": 0, "new_count": 0, "old_amount": 1000.0, "old_count": 1}]};
+var brandDistricts = {"喜临门": [{"district": "闵行区", "amount": 1567311.0, "count": 156}, {"district": "浦东新区", "amount": 749141.0, "count": 48}, {"district": "奉贤区", "amount": 105709.0, "count": 12}, {"district": "普陀区", "amount": 39600.0, "count": 3}, {"district": "松江区", "amount": 33541.0, "count": 3}, {"district": "青浦区", "amount": 23900.0, "count": 2}, {"district": "杨浦区", "amount": 20411.0, "count": 2}, {"district": "徐汇区", "amount": 19101.0, "count": 4}, {"district": "静安区", "amount": 16645.0, "count": 1}, {"district": "长宁区", "amount": 9411.0, "count": 1}, {"district": "虹口区", "amount": 6080.0, "count": 1}, {"district": "宝山区", "amount": 4300.0, "count": 1}], "KOHLER科勒": [{"district": "闵行区", "amount": 565679.0, "count": 100}, {"district": "浦东新区", "amount": 246551.0, "count": 36}, {"district": "奉贤区", "amount": 62700.0, "count": 4}, {"district": "黄浦区", "amount": 46652.0, "count": 7}, {"district": "徐汇区", "amount": 32333.0, "count": 7}, {"district": "松江区", "amount": 29846.0, "count": 6}, {"district": "虹口区", "amount": 23500.0, "count": 2}, {"district": "静安区", "amount": 17585.0, "count": 2}, {"district": "宝山区", "amount": 3900.0, "count": 1}, {"district": "杨浦区", "amount": 3900.0, "count": 1}, {"district": "普陀区", "amount": 1000.0, "count": 1}], "兔宝宝": [{"district": "闵行区", "amount": 1374343.0, "count": 42}, {"district": "浦东新区", "amount": 367799.0, "count": 16}, {"district": "奉贤区", "amount": 108500.0, "count": 2}, {"district": "徐汇区", "amount": 78500.0, "count": 1}, {"district": "黄浦区", "amount": 66000.0, "count": 1}, {"district": "宝山区", "amount": 63700.0, "count": 2}, {"district": "松江区", "amount": 45000.0, "count": 1}, {"district": "虹口区", "amount": 43500.0, "count": 1}, {"district": "杨浦区", "amount": 13000.0, "count": 1}, {"district": "嘉定区", "amount": 1000.0, "count": 1}], "老板": [{"district": "闵行区", "amount": 977209.0, "count": 152}, {"district": "浦东新区", "amount": 483339.0, "count": 74}, {"district": "杨浦区", "amount": 94691.0, "count": 11}, {"district": "奉贤区", "amount": 44953.0, "count": 7}, {"district": "徐汇区", "amount": 41452.0, "count": 7}, {"district": "虹口区", "amount": 38877.0, "count": 6}, {"district": "宝山区", "amount": 32336.0, "count": 5}, {"district": "静安区", "amount": 11000.0, "count": 2}, {"district": "嘉定区", "amount": 6499.0, "count": 1}, {"district": "黄浦区", "amount": 5100.0, "count": 1}, {"district": "普陀区", "amount": 4399.0, "count": 1}], "大金": [{"district": "闵行区", "amount": 1196570.0, "count": 126}, {"district": "浦东新区", "amount": 254848.0, "count": 31}, {"district": "黄浦区", "amount": 72120.0, "count": 6}, {"district": "奉贤区", "amount": 59063.0, "count": 7}, {"district": "嘉定区", "amount": 50699.0, "count": 3}, {"district": "普陀区", "amount": 44000.0, "count": 5}, {"district": "静安区", "amount": 20959.0, "count": 4}, {"district": "松江区", "amount": 18500.0, "count": 2}, {"district": "虹口区", "amount": 16528.0, "count": 3}, {"district": "徐汇区", "amount": 13154.0, "count": 3}, {"district": "长宁区", "amount": 11000.0, "count": 1}, {"district": "杨浦区", "amount": 8045.0, "count": 2}, {"district": "宝山区", "amount": 4380.0, "count": 1}, {"district": "青浦区", "amount": 2800.0, "count": 2}], "怡口": [{"district": "闵行区", "amount": 1031522.0, "count": 161}, {"district": "奉贤区", "amount": 354523.0, "count": 5}, {"district": "浦东新区", "amount": 312269.0, "count": 39}, {"district": "杨浦区", "amount": 51583.0, "count": 10}, {"district": "徐汇区", "amount": 45034.0, "count": 6}, {"district": "虹口区", "amount": 31152.0, "count": 8}, {"district": "黄浦区", "amount": 22646.0, "count": 3}, {"district": "松江区", "amount": 5656.0, "count": 1}, {"district": "青浦区", "amount": 3980.0, "count": 1}], "方太": [{"district": "闵行区", "amount": 1200647.0, "count": 118}, {"district": "浦东新区", "amount": 305055.0, "count": 29}, {"district": "奉贤区", "amount": 71700.0, "count": 7}, {"district": "静安区", "amount": 59900.0, "count": 2}, {"district": "青浦区", "amount": 46100.0, "count": 6}, {"district": "黄浦区", "amount": 34600.0, "count": 3}, {"district": "松江区", "amount": 27945.0, "count": 3}, {"district": "杨浦区", "amount": 27500.0, "count": 3}, {"district": "嘉定区", "amount": 18410.0, "count": 4}, {"district": "普陀区", "amount": 17500.0, "count": 2}, {"district": "长宁区", "amount": 10600.0, "count": 1}, {"district": "徐汇区", "amount": 10200.0, "count": 1}, {"district": "宝山区", "amount": 4760.0, "count": 1}], "TOTO": [{"district": "闵行区", "amount": 945019.0, "count": 150}, {"district": "浦东新区", "amount": 331315.0, "count": 56}, {"district": "徐汇区", "amount": 59600.0, "count": 7}, {"district": "奉贤区", "amount": 43126.0, "count": 9}, {"district": "长宁区", "amount": 28818.0, "count": 6}, {"district": "普陀区", "amount": 15700.0, "count": 1}, {"district": "静安区", "amount": 13478.0, "count": 3}, {"district": "虹口区", "amount": 5270.0, "count": 1}, {"district": "黄浦区", "amount": 4200.0, "count": 1}, {"district": "松江区", "amount": 2000.0, "count": 1}], "莫干山": [{"district": "闵行区", "amount": 1268069.0, "count": 59}, {"district": "浦东新区", "amount": 190200.0, "count": 8}, {"district": "奉贤区", "amount": 119000.0, "count": 2}, {"district": "虹口区", "amount": 65000.0, "count": 2}, {"district": "普陀区", "amount": 50000.0, "count": 1}, {"district": "杨浦区", "amount": 19300.0, "count": 2}, {"district": "长宁区", "amount": 14000.0, "count": 1}], "芝华仕": [{"district": "闵行区", "amount": 1256860.0, "count": 151}, {"district": "浦东新区", "amount": 342099.0, "count": 38}, {"district": "奉贤区", "amount": 69069.0, "count": 8}, {"district": "黄浦区", "amount": 53858.0, "count": 6}, {"district": "松江区", "amount": 22222.0, "count": 4}, {"district": "青浦区", "amount": 9588.0, "count": 2}, {"district": "杨浦区", "amount": 7999.0, "count": 2}, {"district": "徐汇区", "amount": 6999.0, "count": 2}, {"district": "静安区", "amount": 6824.0, "count": 1}, {"district": "崇明区", "amount": 1000.0, "count": 1}], "九牧": [{"district": "闵行区", "amount": 898893.0, "count": 129}, {"district": "浦东新区", "amount": 117610.0, "count": 21}, {"district": "奉贤区", "amount": 80296.0, "count": 15}, {"district": "徐汇区", "amount": 53243.0, "count": 6}, {"district": "杨浦区", "amount": 24177.0, "count": 4}, {"district": "宝山区", "amount": 20447.0, "count": 3}, {"district": "静安区", "amount": 19530.0, "count": 3}, {"district": "青浦区", "amount": 15218.0, "count": 4}, {"district": "松江区", "amount": 14800.0, "count": 5}, {"district": "长宁区", "amount": 9059.0, "count": 1}, {"district": "普陀区", "amount": 5000.0, "count": 1}, {"district": "黄浦区", "amount": 5000.0, "count": 1}, {"district": "嘉定区", "amount": 2380.0, "count": 1}], "博世": [{"district": "闵行区", "amount": 537876.0, "count": 69}, {"district": "徐汇区", "amount": 355845.0, "count": 4}, {"district": "浦东新区", "amount": 290233.0, "count": 32}, {"district": "宝山区", "amount": 99154.0, "count": 13}, {"district": "松江区", "amount": 41398.0, "count": 3}, {"district": "黄浦区", "amount": 41319.0, "count": 5}, {"district": "静安区", "amount": 34804.0, "count": 4}, {"district": "普陀区", "amount": 22075.0, "count": 2}, {"district": "长宁区", "amount": 6000.0, "count": 1}, {"district": "奉贤区", "amount": 3633.0, "count": 1}], "顾家家居": [{"district": "闵行区", "amount": 676139.0, "count": 53}, {"district": "浦东新区", "amount": 182887.0, "count": 13}, {"district": "嘉定区", "amount": 63898.0, "count": 5}, {"district": "奉贤区", "amount": 39598.0, "count": 3}, {"district": "徐汇区", "amount": 20700.0, "count": 2}, {"district": "崇明区", "amount": 19083.0, "count": 2}, {"district": "静安区", "amount": 9800.0, "count": 1}, {"district": "松江区", "amount": 9040.0, "count": 1}, {"district": "金山区", "amount": 7999.0, "count": 1}, {"district": "宝山区", "amount": 4500.0, "count": 1}, {"district": "杨浦区", "amount": 4111.0, "count": 1}, {"district": "黄浦区", "amount": 4000.0, "count": 1}], "左右": [{"district": "闵行区", "amount": 507965.0, "count": 52}, {"district": "浦东新区", "amount": 374531.0, "count": 54}, {"district": "奉贤区", "amount": 220597.0, "count": 10}, {"district": "嘉定区", "amount": 20000.0, "count": 2}, {"district": "松江区", "amount": 20000.0, "count": 2}, {"district": "杨浦区", "amount": 10000.0, "count": 1}, {"district": "青浦区", "amount": 6823.0, "count": 1}, {"district": "黄浦区", "amount": 4000.0, "count": 1}, {"district": "长宁区", "amount": 1015.0, "count": 1}, {"district": "静安区", "amount": 1002.0, "count": 1}], "三菱电机": [{"district": "闵行区", "amount": 611716.0, "count": 86}, {"district": "浦东新区", "amount": 201712.0, "count": 24}, {"district": "杨浦区", "amount": 115222.0, "count": 2}, {"district": "松江区", "amount": 47577.0, "count": 6}, {"district": "徐汇区", "amount": 41760.0, "count": 6}, {"district": "普陀区", "amount": 38896.0, "count": 4}, {"district": "宝山区", "amount": 20469.0, "count": 3}, {"district": "奉贤区", "amount": 19200.0, "count": 2}, {"district": "黄浦区", "amount": 5800.0, "count": 1}]};
+var brandPlates = {"喜临门": [{"district": "闵行区", "plate": "浦江镇", "amount": 1003078.0, "count": 103}, {"district": "浦东新区", "plate": "康桥板块", "amount": 419851.0, "count": 7}, {"district": "闵行区", "plate": "吴泾板块", "amount": 186257.0, "count": 17}, {"district": "浦东新区", "plate": "周浦板块", "amount": 145469.0, "count": 19}, {"district": "闵行区", "plate": "梅陇板块", "amount": 136605.0, "count": 13}, {"district": "闵行区", "plate": "莘庄板块", "amount": 97324.0, "count": 8}, {"district": "奉贤区", "plate": "南桥板块", "amount": 85914.0, "count": 10}, {"district": "浦东新区", "plate": "三林板块", "amount": 51173.0, "count": 5}, {"district": "闵行区", "plate": "古美板块", "amount": 50338.0, "count": 6}, {"district": "浦东新区", "plate": "航头板块", "amount": 43700.0, "count": 6}, {"district": "闵行区", "plate": "七宝板块", "amount": 28482.0, "count": 3}, {"district": "闵行区", "plate": "颛桥板块", "amount": 27114.0, "count": 3}, {"district": "闵行区", "plate": "春申板块", "amount": 27113.0, "count": 2}, {"district": "青浦区", "plate": "青浦新城", "amount": 23900.0, "count": 2}, {"district": "浦东新区", "plate": "临港板块", "amount": 22053.0, "count": 2}, {"district": "普陀区", "plate": "万里板块", "amount": 20600.0, "count": 1}, {"district": "奉贤区", "plate": "奉城板块", "amount": 19795.0, "count": 2}, {"district": "普陀区", "plate": "桃浦板块", "amount": 19000.0, "count": 2}, {"district": "浦东新区", "plate": "惠南板块", "amount": 18590.0, "count": 2}, {"district": "静安区", "plate": "曹家渡板块", "amount": 16645.0, "count": 1}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 12800.0, "count": 2}, {"district": "松江区", "plate": "泗泾板块", "amount": 11500.0, "count": 1}, {"district": "松江区", "plate": "松江新城板块", "amount": 11100.0, "count": 1}, {"district": "杨浦区", "plate": "五角场板块", "amount": 11000.0, "count": 1}, {"district": "闵行区", "plate": "华漕板块", "amount": 11000.0, "count": 1}, {"district": "松江区", "plate": "新桥板块", "amount": 10941.0, "count": 1}, {"district": "浦东新区", "plate": "金桥板块", "amount": 10500.0, "count": 1}, {"district": "长宁区", "plate": "新华板块", "amount": 9411.0, "count": 1}, {"district": "杨浦区", "plate": "新江湾城板块", "amount": 9411.0, "count": 1}, {"district": "浦东新区", "plate": "高行板块", "amount": 9228.0, "count": 1}, {"district": "浦东新区", "plate": "南汇新城", "amount": 8718.0, "count": 2}, {"district": "徐汇区", "plate": "华泾板块", "amount": 8282.0, "count": 2}, {"district": "浦东新区", "plate": "川沙板块", "amount": 7059.0, "count": 1}, {"district": "徐汇区", "plate": "长桥板块", "amount": 6120.0, "count": 1}, {"district": "虹口区", "plate": "四川北路板块", "amount": 6080.0, "count": 1}, {"district": "徐汇区", "plate": "龙华板块", "amount": 4699.0, "count": 1}, {"district": "宝山区", "plate": "大华板块", "amount": 4300.0, "count": 1}], "KOHLER科勒": [{"district": "闵行区", "plate": "浦江镇", "amount": 433880.0, "count": 73}, {"district": "奉贤区", "plate": "南桥板块", "amount": 62700.0, "count": 4}, {"district": "浦东新区", "plate": "三林板块", "amount": 57321.0, "count": 9}, {"district": "浦东新区", "plate": "航头板块", "amount": 53796.0, "count": 4}, {"district": "闵行区", "plate": "吴泾板块", "amount": 49031.0, "count": 12}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 34850.0, "count": 3}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 34615.0, "count": 4}, {"district": "浦东新区", "plate": "周浦板块", "amount": 32745.0, "count": 7}, {"district": "虹口区", "plate": "曲阳板块", "amount": 23500.0, "count": 2}, {"district": "闵行区", "plate": "颛桥板块", "amount": 18790.0, "count": 3}, {"district": "闵行区", "plate": "梅陇板块", "amount": 17700.0, "count": 4}, {"district": "静安区", "plate": "曹家渡板块", "amount": 17585.0, "count": 2}, {"district": "闵行区", "plate": "莘庄板块", "amount": 16440.0, "count": 2}, {"district": "浦东新区", "plate": "金桥板块", "amount": 15000.0, "count": 2}, {"district": "浦东新区", "plate": "张江板块", "amount": 13599.0, "count": 2}, {"district": "徐汇区", "plate": "华泾板块", "amount": 12600.0, "count": 2}, {"district": "黄浦区", "plate": "豫园板块", "amount": 12037.0, "count": 3}, {"district": "松江区", "plate": "新桥板块", "amount": 11900.0, "count": 1}, {"district": "闵行区", "plate": "江川板块", "amount": 11180.0, "count": 1}, {"district": "浦东新区", "plate": "塘桥板块", "amount": 11000.0, "count": 2}, {"district": "浦东新区", "plate": "浦东核心", "amount": 11000.0, "count": 2}, {"district": "松江区", "plate": "九亭板块", "amount": 10946.0, "count": 2}, {"district": "徐汇区", "plate": "龙华板块", "amount": 7878.0, "count": 1}, {"district": "闵行区", "plate": "七宝板块", "amount": 7458.0, "count": 3}, {"district": "闵行区", "plate": "华漕板块", "amount": 7200.0, "count": 1}, {"district": "浦东新区", "plate": "祝桥板块", "amount": 6600.0, "count": 2}, {"district": "徐汇区", "plate": "徐汇滨江", "amount": 5900.0, "count": 1}, {"district": "浦东新区", "plate": "花木板块", "amount": 5228.0, "count": 1}, {"district": "浦东新区", "plate": "康桥板块", "amount": 4599.0, "count": 1}, {"district": "闵行区", "plate": "马桥板块", "amount": 4000.0, "count": 1}, {"district": "宝山区", "plate": "上大板块", "amount": 3900.0, "count": 1}, {"district": "杨浦区", "plate": "五角场板块", "amount": 3900.0, "count": 1}, {"district": "徐汇区", "plate": "长桥板块", "amount": 3764.0, "count": 1}, {"district": "松江区", "plate": "泗泾板块", "amount": 3600.0, "count": 1}, {"district": "松江区", "plate": "松江新城板块", "amount": 3400.0, "count": 2}, {"district": "徐汇区", "plate": "斜土路板块", "amount": 1650.0, "count": 1}, {"district": "普陀区", "plate": "真如板块", "amount": 1000.0, "count": 1}, {"district": "浦东新区", "plate": "川沙板块", "amount": 813.0, "count": 1}, {"district": "徐汇区", "plate": "田林板块", "amount": 541.0, "count": 1}], "兔宝宝": [{"district": "闵行区", "plate": "浦江镇", "amount": 946263.0, "count": 31}, {"district": "闵行区", "plate": "江川板块", "amount": 171800.0, "count": 4}, {"district": "浦东新区", "plate": "三林板块", "amount": 140400.0, "count": 7}, {"district": "闵行区", "plate": "华漕板块", "amount": 90180.0, "count": 2}, {"district": "奉贤区", "plate": "柘林板块", "amount": 83700.0, "count": 1}, {"district": "徐汇区", "plate": "华泾板块", "amount": 78500.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 66000.0, "count": 1}, {"district": "闵行区", "plate": "莘庄板块", "amount": 65300.0, "count": 2}, {"district": "宝山区", "plate": "大场板块", "amount": 63700.0, "count": 2}, {"district": "浦东新区", "plate": "周浦板块", "amount": 62000.0, "count": 1}, {"district": "闵行区", "plate": "梅陇板块", "amount": 53000.0, "count": 1}, {"district": "浦东新区", "plate": "康桥板块", "amount": 52319.0, "count": 2}, {"district": "浦东新区", "plate": "张江板块", "amount": 46000.0, "count": 1}, {"district": "松江区", "plate": "松江新城", "amount": 45000.0, "count": 1}, {"district": "虹口区", "plate": "凉城板块", "amount": 43500.0, "count": 1}, {"district": "浦东新区", "plate": "金桥板块", "amount": 31680.0, "count": 1}, {"district": "浦东新区", "plate": "航头板块", "amount": 30700.0, "count": 3}, {"district": "闵行区", "plate": "春申板块", "amount": 30000.0, "count": 1}, {"district": "奉贤区", "plate": "南桥板块", "amount": 24800.0, "count": 1}, {"district": "闵行区", "plate": "吴泾板块", "amount": 17800.0, "count": 1}, {"district": "杨浦区", "plate": "控江路板块", "amount": 13000.0, "count": 1}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 4700.0, "count": 1}, {"district": "嘉定区", "plate": "嘉定老城板块", "amount": 1000.0, "count": 1}], "老板": [{"district": "闵行区", "plate": "浦江镇", "amount": 763154.0, "count": 121}, {"district": "浦东新区", "plate": "三林板块", "amount": 213872.0, "count": 34}, {"district": "闵行区", "plate": "莘庄板块", "amount": 73847.0, "count": 10}, {"district": "闵行区", "plate": "吴泾板块", "amount": 59320.0, "count": 8}, {"district": "闵行区", "plate": "马桥板块", "amount": 41574.0, "count": 8}, {"district": "奉贤区", "plate": "南桥板块", "amount": 36620.0, "count": 6}, {"district": "浦东新区", "plate": "高行板块", "amount": 35564.0, "count": 4}, {"district": "浦东新区", "plate": "周浦板块", "amount": 32675.0, "count": 6}, {"district": "杨浦区", "plate": "五角场板块", "amount": 32000.0, "count": 3}, {"district": "浦东新区", "plate": "唐镇板块", "amount": 31155.0, "count": 4}, {"district": "浦东新区", "plate": "金桥板块", "amount": 30500.0, "count": 5}, {"district": "虹口区", "plate": "凉城板块", "amount": 23377.0, "count": 4}, {"district": "浦东新区", "plate": "航头板块", "amount": 23042.0, "count": 4}, {"district": "徐汇区", "plate": "龙华板块", "amount": 21099.0, "count": 3}, {"district": "闵行区", "plate": "华漕板块", "amount": 20714.0, "count": 2}, {"district": "徐汇区", "plate": "徐家汇板块", "amount": 20353.0, "count": 4}, {"district": "浦东新区", "plate": "洋泾板块", "amount": 20100.0, "count": 3}, {"district": "杨浦区", "plate": "东外滩板块", "amount": 19588.0, "count": 3}, {"district": "宝山区", "plate": "大华板块", "amount": 18236.0, "count": 3}, {"district": "浦东新区", "plate": "浦东核心", "amount": 17800.0, "count": 4}, {"district": "宝山区", "plate": "大场板块", "amount": 14100.0, "count": 2}, {"district": "闵行区", "plate": "古美板块", "amount": 13800.0, "count": 2}, {"district": "杨浦区", "plate": "新江湾城板块", "amount": 11500.0, "count": 1}, {"district": "浦东新区", "plate": "曹路板块", "amount": 11500.0, "count": 1}, {"district": "浦东新区", "plate": "花木板块", "amount": 11500.0, "count": 1}, {"district": "杨浦区", "plate": "控江路板块", "amount": 10920.0, "count": 1}, {"district": "杨浦区", "plate": "中原板块", "amount": 10800.0, "count": 1}, {"district": "浦东新区", "plate": "南汇新城", "amount": 10766.0, "count": 1}, {"district": "虹口区", "plate": "曲阳板块", "amount": 10500.0, "count": 1}, {"district": "杨浦区", "plate": "控江板块", "amount": 9883.0, "count": 2}, {"district": "浦东新区", "plate": "金杨板块", "amount": 8401.0, "count": 1}, {"district": "浦东新区", "plate": "康桥板块", "amount": 8368.0, "count": 1}, {"district": "奉贤区", "plate": "柘林板块", "amount": 8333.0, "count": 1}, {"district": "浦东新区", "plate": "张江板块", "amount": 7800.0, "count": 1}, {"district": "浦东新区", "plate": "川沙板块", "amount": 7648.0, "count": 2}, {"district": "浦东新区", "plate": "临港板块", "amount": 7648.0, "count": 1}, {"district": "嘉定区", "plate": "嘉定新城", "amount": 6499.0, "count": 1}, {"district": "静安区", "plate": "大宁板块", "amount": 6000.0, "count": 1}, {"district": "黄浦区", "plate": "半淞园板块", "amount": 5100.0, "count": 1}, {"district": "虹口区", "plate": "江湾镇板块", "amount": 5000.0, "count": 1}, {"district": "浦东新区", "plate": "惠南板块", "amount": 5000.0, "count": 1}, {"district": "静安区", "plate": "彭浦板块", "amount": 5000.0, "count": 1}, {"district": "闵行区", "plate": "春申板块", "amount": 4800.0, "count": 1}, {"district": "普陀区", "plate": "长寿路板块", "amount": 4399.0, "count": 1}], "大金": [{"district": "闵行区", "plate": "浦江镇", "amount": 995398.0, "count": 101}, {"district": "浦东新区", "plate": "三林板块", "amount": 111492.0, "count": 15}, {"district": "闵行区", "plate": "吴泾板块", "amount": 93515.0, "count": 10}, {"district": "浦东新区", "plate": "周浦板块", "amount": 65100.0, "count": 5}, {"district": "嘉定区", "plate": "南翔板块", "amount": 50699.0, "count": 3}, {"district": "闵行区", "plate": "莘庄板块", "amount": 45244.0, "count": 4}, {"district": "闵行区", "plate": "梅陇板块", "amount": 38660.0, "count": 6}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 37500.0, "count": 3}, {"district": "奉贤区", "plate": "奉城板块", "amount": 36233.0, "count": 4}, {"district": "普陀区", "plate": "桃浦板块", "amount": 25100.0, "count": 3}, {"district": "黄浦区", "plate": "半淞园板块", "amount": 23000.0, "count": 2}, {"district": "奉贤区", "plate": "南桥板块", "amount": 22830.0, "count": 3}, {"district": "浦东新区", "plate": "航头板块", "amount": 21700.0, "count": 2}, {"district": "浦东新区", "plate": "金桥板块", "amount": 18177.0, "count": 2}, {"district": "普陀区", "plate": "真如板块", "amount": 16500.0, "count": 1}, {"district": "松江区", "plate": "松江新城", "amount": 16000.0, "count": 1}, {"district": "静安区", "plate": "共和新路板块", "amount": 15900.0, "count": 3}, {"district": "闵行区", "plate": "古美板块", "amount": 14823.0, "count": 3}, {"district": "浦东新区", "plate": "浦东核心", "amount": 12000.0, "count": 1}, {"district": "黄浦区", "plate": "老西门板块", "amount": 11620.0, "count": 1}, {"district": "虹口区", "plate": "凉城板块", "amount": 11148.0, "count": 2}, {"district": "长宁区", "plate": "天山板块", "amount": 11000.0, "count": 1}, {"district": "浦东新区", "plate": "洋泾板块", "amount": 10620.0, "count": 2}, {"district": "浦东新区", "plate": "高行板块", "amount": 10464.0, "count": 3}, {"district": "徐汇区", "plate": "华泾板块", "amount": 10354.0, "count": 2}, {"district": "虹口区", "plate": "四川北路板块", "amount": 5380.0, "count": 1}, {"district": "杨浦区", "plate": "五角场板块", "amount": 5295.0, "count": 1}, {"district": "浦东新区", "plate": "惠南板块", "amount": 5295.0, "count": 1}, {"district": "静安区", "plate": "中兴路板块", "amount": 5059.0, "count": 1}, {"district": "闵行区", "plate": "马桥板块", "amount": 4480.0, "count": 1}, {"district": "闵行区", "plate": "华漕板块", "amount": 4450.0, "count": 1}, {"district": "宝山区", "plate": "大华板块", "amount": 4380.0, "count": 1}, {"district": "徐汇区", "plate": "康健板块", "amount": 2800.0, "count": 1}, {"district": "青浦区", "plate": "青浦新城", "amount": 2800.0, "count": 2}, {"district": "杨浦区", "plate": "东外滩板块", "amount": 2750.0, "count": 1}, {"district": "松江区", "plate": "九亭板块", "amount": 2500.0, "count": 1}, {"district": "普陀区", "plate": "长征板块", "amount": 2400.0, "count": 1}], "怡口": [{"district": "闵行区", "plate": "浦江镇", "amount": 576723.0, "count": 93}, {"district": "奉贤区", "plate": "柘林板块", "amount": 341678.0, "count": 3}, {"district": "闵行区", "plate": "梅陇板块", "amount": 213736.0, "count": 33}, {"district": "浦东新区", "plate": "周浦板块", "amount": 97383.0, "count": 10}, {"district": "闵行区", "plate": "吴泾板块", "amount": 80569.0, "count": 14}, {"district": "闵行区", "plate": "七宝板块", "amount": 65650.0, "count": 6}, {"district": "浦东新区", "plate": "康桥板块", "amount": 62158.0, "count": 9}, {"district": "闵行区", "plate": "春申板块", "amount": 58077.0, "count": 5}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 39870.0, "count": 4}, {"district": "浦东新区", "plate": "金桥板块", "amount": 37921.0, "count": 2}, {"district": "闵行区", "plate": "颛桥板块", "amount": 36768.0, "count": 10}, {"district": "虹口区", "plate": "四川北路板块", "amount": 31152.0, "count": 8}, {"district": "浦东新区", "plate": "三林板块", "amount": 29180.0, "count": 8}, {"district": "杨浦区", "plate": "新江湾板块", "amount": 27760.0, "count": 6}, {"district": "浦东新区", "plate": "花木板块", "amount": 24238.0, "count": 3}, {"district": "徐汇区", "plate": "斜土路板块", "amount": 20542.0, "count": 3}, {"district": "黄浦区", "plate": "半淞园板块", "amount": 19600.0, "count": 2}, {"district": "杨浦区", "plate": "控江路板块", "amount": 14657.0, "count": 2}, {"district": "浦东新区", "plate": "张江板块", "amount": 12940.0, "count": 2}, {"district": "奉贤区", "plate": "南桥板块", "amount": 12845.0, "count": 2}, {"district": "徐汇区", "plate": "康健板块", "amount": 10800.0, "count": 1}, {"district": "浦东新区", "plate": "曹路板块", "amount": 8579.0, "count": 1}, {"district": "徐汇区", "plate": "长桥板块", "amount": 8036.0, "count": 1}, {"district": "松江区", "plate": "松江老城", "amount": 5656.0, "count": 1}, {"district": "徐汇区", "plate": "华泾板块", "amount": 5656.0, "count": 1}, {"district": "杨浦区", "plate": "五角场板块", "amount": 4583.0, "count": 1}, {"district": "杨浦区", "plate": "新江湾城板块", "amount": 4583.0, "count": 1}, {"district": "青浦区", "plate": "华新板块", "amount": 3980.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 3046.0, "count": 1}], "方太": [{"district": "闵行区", "plate": "浦江镇", "amount": 907354.0, "count": 84}, {"district": "闵行区", "plate": "梅陇板块", "amount": 130992.0, "count": 16}, {"district": "浦东新区", "plate": "周浦板块", "amount": 98754.0, "count": 11}, {"district": "闵行区", "plate": "吴泾板块", "amount": 67700.0, "count": 8}, {"district": "浦东新区", "plate": "三林板块", "amount": 66621.0, "count": 7}, {"district": "奉贤区", "plate": "南桥板块", "amount": 51500.0, "count": 6}, {"district": "浦东新区", "plate": "航头板块", "amount": 45310.0, "count": 2}, {"district": "闵行区", "plate": "古美板块", "amount": 38600.0, "count": 2}, {"district": "黄浦区", "plate": "老西门板块", "amount": 30600.0, "count": 2}, {"district": "静安区", "plate": "彭浦板块", "amount": 30200.0, "count": 1}, {"district": "静安区", "plate": "大宁板块", "amount": 29700.0, "count": 1}, {"district": "青浦区", "plate": "青浦新城", "amount": 27260.0, "count": 4}, {"district": "浦东新区", "plate": "洋泾板块", "amount": 25980.0, "count": 3}, {"district": "闵行区", "plate": "华漕板块", "amount": 21956.0, "count": 3}, {"district": "奉贤区", "plate": "金汇板块", "amount": 20200.0, "count": 1}, {"district": "松江区", "plate": "新桥板块", "amount": 19955.0, "count": 2}, {"district": "闵行区", "plate": "莘庄板块", "amount": 19305.0, "count": 2}, {"district": "青浦区", "plate": "赵巷板块", "amount": 18840.0, "count": 2}, {"district": "嘉定区", "plate": "南翔板块", "amount": 18410.0, "count": 4}, {"district": "浦东新区", "plate": "康桥板块", "amount": 15000.0, "count": 1}, {"district": "杨浦区", "plate": "五角场板块", "amount": 14200.0, "count": 2}, {"district": "浦东新区", "plate": "金桥板块", "amount": 13500.0, "count": 1}, {"district": "浦东新区", "plate": "浦东核心", "amount": 13390.0, "count": 1}, {"district": "杨浦区", "plate": "东外滩板块", "amount": 13300.0, "count": 1}, {"district": "浦东新区", "plate": "花木板块", "amount": 11000.0, "count": 1}, {"district": "长宁区", "plate": "虹桥板块", "amount": 10600.0, "count": 1}, {"district": "普陀区", "plate": "长征板块", "amount": 10400.0, "count": 1}, {"district": "徐汇区", "plate": "漕河泾板块", "amount": 10200.0, "count": 1}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 8500.0, "count": 1}, {"district": "松江区", "plate": "九亭板块", "amount": 7990.0, "count": 1}, {"district": "闵行区", "plate": "颛桥板块", "amount": 7180.0, "count": 1}, {"district": "普陀区", "plate": "真如板块", "amount": 7100.0, "count": 1}, {"district": "浦东新区", "plate": "高行板块", "amount": 7000.0, "count": 1}, {"district": "闵行区", "plate": "春申板块", "amount": 5000.0, "count": 1}, {"district": "宝山区", "plate": "大华板块", "amount": 4760.0, "count": 1}, {"district": "黄浦区", "plate": "半淞园板块", "amount": 4000.0, "count": 1}, {"district": "闵行区", "plate": "江川板块", "amount": 2560.0, "count": 1}], "TOTO": [{"district": "闵行区", "plate": "浦江镇", "amount": 649638.0, "count": 105}, {"district": "闵行区", "plate": "吴泾板块", "amount": 114829.0, "count": 17}, {"district": "浦东新区", "plate": "三林板块", "amount": 94115.0, "count": 17}, {"district": "闵行区", "plate": "莘庄板块", "amount": 58840.0, "count": 9}, {"district": "浦东新区", "plate": "航头板块", "amount": 47280.0, "count": 6}, {"district": "浦东新区", "plate": "周浦板块", "amount": 46305.0, "count": 7}, {"district": "闵行区", "plate": "梅陇板块", "amount": 39435.0, "count": 7}, {"district": "闵行区", "plate": "颛桥板块", "amount": 39250.0, "count": 3}, {"district": "奉贤区", "plate": "南桥板块", "amount": 32926.0, "count": 7}, {"district": "浦东新区", "plate": "宣桥板块", "amount": 27800.0, "count": 2}, {"district": "徐汇区", "plate": "华泾板块", "amount": 24800.0, "count": 2}, {"district": "浦东新区", "plate": "浦东核心", "amount": 23845.0, "count": 5}, {"district": "闵行区", "plate": "古美板块", "amount": 22890.0, "count": 6}, {"district": "浦东新区", "plate": "惠南板块", "amount": 21970.0, "count": 3}, {"district": "浦东新区", "plate": "祝桥板块", "amount": 21500.0, "count": 6}, {"district": "浦东新区", "plate": "康桥板块", "amount": 20300.0, "count": 4}, {"district": "长宁区", "plate": "新华板块", "amount": 16218.0, "count": 4}, {"district": "普陀区", "plate": "长寿路板块", "amount": 15700.0, "count": 1}, {"district": "闵行区", "plate": "江川板块", "amount": 15667.0, "count": 2}, {"district": "静安区", "plate": "彭浦板块", "amount": 13478.0, "count": 3}, {"district": "浦东新区", "plate": "临港板块", "amount": 13400.0, "count": 2}, {"district": "徐汇区", "plate": "龙华板块", "amount": 11900.0, "count": 1}, {"district": "奉贤区", "plate": "金汇板块", "amount": 10200.0, "count": 2}, {"district": "徐汇区", "plate": "田林板块", "amount": 9300.0, "count": 1}, {"district": "浦东新区", "plate": "花木板块", "amount": 8100.0, "count": 2}, {"district": "徐汇区", "plate": "漕河泾板块", "amount": 7100.0, "count": 2}, {"district": "徐汇区", "plate": "斜土路板块", "amount": 6500.0, "count": 1}, {"district": "长宁区", "plate": "天山板块", "amount": 6300.0, "count": 1}, {"district": "长宁区", "plate": "虹桥板块", "amount": 6300.0, "count": 1}, {"district": "虹口区", "plate": "凉城板块", "amount": 5270.0, "count": 1}, {"district": "浦东新区", "plate": "陆家嘴板块", "amount": 4900.0, "count": 1}, {"district": "闵行区", "plate": "春申板块", "amount": 4470.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 4200.0, "count": 1}, {"district": "松江区", "plate": "松江新城", "amount": 2000.0, "count": 1}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 1800.0, "count": 1}], "莫干山": [{"district": "闵行区", "plate": "浦江镇", "amount": 665219.0, "count": 35}, {"district": "闵行区", "plate": "梅陇板块", "amount": 251750.0, "count": 5}, {"district": "闵行区", "plate": "吴泾板块", "amount": 187400.0, "count": 7}, {"district": "奉贤区", "plate": "南桥板块", "amount": 119000.0, "count": 2}, {"district": "浦东新区", "plate": "航头板块", "amount": 103600.0, "count": 2}, {"district": "闵行区", "plate": "颛桥板块", "amount": 93000.0, "count": 3}, {"district": "浦东新区", "plate": "三林板块", "amount": 81600.0, "count": 5}, {"district": "虹口区", "plate": "江湾镇板块", "amount": 65000.0, "count": 2}, {"district": "普陀区", "plate": "长征板块", "amount": 50000.0, "count": 1}, {"district": "闵行区", "plate": "莘庄板块", "amount": 31900.0, "count": 4}, {"district": "杨浦区", "plate": "东外滩板块", "amount": 19300.0, "count": 2}, {"district": "闵行区", "plate": "春申板块", "amount": 17000.0, "count": 3}, {"district": "长宁区", "plate": "天山板块", "amount": 14000.0, "count": 1}, {"district": "闵行区", "plate": "江川板块", "amount": 11000.0, "count": 1}, {"district": "闵行区", "plate": "马桥板块", "amount": 10800.0, "count": 1}, {"district": "浦东新区", "plate": "曹路板块", "amount": 5000.0, "count": 1}], "芝华仕": [{"district": "闵行区", "plate": "浦江镇", "amount": 952580.0, "count": 117}, {"district": "闵行区", "plate": "吴泾板块", "amount": 114322.0, "count": 14}, {"district": "浦东新区", "plate": "康桥板块", "amount": 70365.0, "count": 7}, {"district": "浦东新区", "plate": "周浦板块", "amount": 70236.0, "count": 9}, {"district": "闵行区", "plate": "梅陇板块", "amount": 62264.0, "count": 6}, {"district": "奉贤区", "plate": "南桥板块", "amount": 59069.0, "count": 7}, {"district": "浦东新区", "plate": "三林板块", "amount": 56269.0, "count": 7}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 42358.0, "count": 5}, {"district": "浦东新区", "plate": "南汇新城", "amount": 38096.0, "count": 4}, {"district": "闵行区", "plate": "七宝板块", "amount": 37670.0, "count": 5}, {"district": "浦东新区", "plate": "航头板块", "amount": 28299.0, "count": 2}, {"district": "闵行区", "plate": "春申板块", "amount": 27000.0, "count": 2}, {"district": "松江区", "plate": "新桥板块", "amount": 17223.0, "count": 3}, {"district": "浦东新区", "plate": "惠南板块", "amount": 17059.0, "count": 2}, {"district": "浦东新区", "plate": "高行板块", "amount": 16099.0, "count": 2}, {"district": "浦东新区", "plate": "花木板块", "amount": 15970.0, "count": 2}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 14906.0, "count": 1}, {"district": "闵行区", "plate": "古美板块", "amount": 14236.0, "count": 2}, {"district": "闵行区", "plate": "莘庄板块", "amount": 12300.0, "count": 1}, {"district": "闵行区", "plate": "龙柏板块", "amount": 11900.0, "count": 1}, {"district": "黄浦区", "plate": "老西门板块", "amount": 11500.0, "count": 1}, {"district": "浦东新区", "plate": "川沙板块", "amount": 10300.0, "count": 1}, {"district": "闵行区", "plate": "马桥板块", "amount": 10000.0, "count": 1}, {"district": "奉贤区", "plate": "海湾板块", "amount": 10000.0, "count": 1}, {"district": "闵行区", "plate": "江川板块", "amount": 8824.0, "count": 1}, {"district": "青浦区", "plate": "青浦新城", "amount": 8588.0, "count": 1}, {"district": "徐汇区", "plate": "华泾板块", "amount": 6999.0, "count": 2}, {"district": "静安区", "plate": "曹家渡板块", "amount": 6824.0, "count": 1}, {"district": "杨浦区", "plate": "四平路板块", "amount": 5899.0, "count": 1}, {"district": "闵行区", "plate": "颛桥板块", "amount": 5764.0, "count": 1}, {"district": "松江区", "plate": "九亭板块", "amount": 4999.0, "count": 1}, {"district": "浦东新区", "plate": "张江板块", "amount": 4500.0, "count": 1}, {"district": "杨浦区", "plate": "五角场板块", "amount": 2100.0, "count": 1}, {"district": "崇明区", "plate": "长兴岛", "amount": 1000.0, "count": 1}, {"district": "青浦区", "plate": "徐泾板块", "amount": 1000.0, "count": 1}], "九牧": [{"district": "闵行区", "plate": "浦江镇", "amount": 655716.0, "count": 92}, {"district": "闵行区", "plate": "梅陇板块", "amount": 89684.0, "count": 14}, {"district": "浦东新区", "plate": "周浦板块", "amount": 67404.0, "count": 9}, {"district": "闵行区", "plate": "吴泾板块", "amount": 62570.0, "count": 11}, {"district": "奉贤区", "plate": "南桥板块", "amount": 61471.0, "count": 14}, {"district": "徐汇区", "plate": "华泾板块", "amount": 45606.0, "count": 4}, {"district": "浦东新区", "plate": "三林板块", "amount": 23306.0, "count": 8}, {"district": "闵行区", "plate": "七宝板块", "amount": 20600.0, "count": 1}, {"district": "奉贤区", "plate": "金汇板块", "amount": 18825.0, "count": 1}, {"district": "闵行区", "plate": "春申板块", "amount": 17400.0, "count": 2}, {"district": "闵行区", "plate": "颛桥板块", "amount": 17000.0, "count": 2}, {"district": "闵行区", "plate": "莘庄板块", "amount": 15994.0, "count": 3}, {"district": "青浦区", "plate": "青浦新城", "amount": 15218.0, "count": 4}, {"district": "浦东新区", "plate": "浦东核心", "amount": 12000.0, "count": 1}, {"district": "闵行区", "plate": "华漕板块", "amount": 11100.0, "count": 1}, {"district": "宝山区", "plate": "大华板块", "amount": 10800.0, "count": 1}, {"district": "杨浦区", "plate": "控江路板块", "amount": 10000.0, "count": 1}, {"district": "宝山区", "plate": "杨行板块", "amount": 9647.0, "count": 2}, {"district": "静安区", "plate": "中兴路板块", "amount": 9530.0, "count": 1}, {"district": "杨浦区", "plate": "中原板块", "amount": 9471.0, "count": 2}, {"district": "长宁区", "plate": "新华板块", "amount": 9059.0, "count": 1}, {"district": "徐汇区", "plate": "徐家汇板块", "amount": 7637.0, "count": 2}, {"district": "松江区", "plate": "九亭板块", "amount": 7500.0, "count": 1}, {"district": "静安区", "plate": "彭浦板块", "amount": 7059.0, "count": 1}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 6300.0, "count": 1}, {"district": "浦东新区", "plate": "洋泾板块", "amount": 6000.0, "count": 1}, {"district": "普陀区", "plate": "长风板块", "amount": 5000.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 5000.0, "count": 1}, {"district": "闵行区", "plate": "古美板块", "amount": 4880.0, "count": 1}, {"district": "杨浦区", "plate": "四平路板块", "amount": 4706.0, "count": 1}, {"district": "松江区", "plate": "新桥板块", "amount": 4300.0, "count": 3}, {"district": "闵行区", "plate": "马桥板块", "amount": 3949.0, "count": 2}, {"district": "松江区", "plate": "松江新城板块", "amount": 3000.0, "count": 1}, {"district": "静安区", "plate": "曹家渡板块", "amount": 2941.0, "count": 1}, {"district": "浦东新区", "plate": "惠南板块", "amount": 2600.0, "count": 1}, {"district": "嘉定区", "plate": "南翔板块", "amount": 2380.0, "count": 1}], "博世": [{"district": "徐汇区", "plate": "龙华板块", "amount": 329192.0, "count": 1}, {"district": "闵行区", "plate": "浦江镇", "amount": 322208.0, "count": 43}, {"district": "浦东新区", "plate": "三林板块", "amount": 132097.0, "count": 14}, {"district": "闵行区", "plate": "梅陇板块", "amount": 96494.0, "count": 11}, {"district": "浦东新区", "plate": "周浦板块", "amount": 61900.0, "count": 9}, {"district": "闵行区", "plate": "马桥板块", "amount": 49382.0, "count": 5}, {"district": "宝山区", "plate": "大场板块", "amount": 45448.0, "count": 5}, {"district": "松江区", "plate": "新桥板块", "amount": 41398.0, "count": 3}, {"district": "闵行区", "plate": "吴泾板块", "amount": 39455.0, "count": 6}, {"district": "宝山区", "plate": "罗店板块", "amount": 34978.0, "count": 5}, {"district": "浦东新区", "plate": "高行板块", "amount": 30000.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 27394.0, "count": 3}, {"district": "闵行区", "plate": "华漕板块", "amount": 22570.0, "count": 3}, {"district": "普陀区", "plate": "长征板块", "amount": 22075.0, "count": 2}, {"district": "浦东新区", "plate": "唐镇板块", "amount": 21125.0, "count": 2}, {"district": "徐汇区", "plate": "华泾板块", "amount": 20175.0, "count": 2}, {"district": "静安区", "plate": "彭浦板块", "amount": 19470.0, "count": 2}, {"district": "浦东新区", "plate": "川沙板块", "amount": 15597.0, "count": 2}, {"district": "浦东新区", "plate": "浦东核心", "amount": 15524.0, "count": 2}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 13990.0, "count": 2}, {"district": "黄浦区", "plate": "半淞园板块", "amount": 13925.0, "count": 2}, {"district": "宝山区", "plate": "大华板块", "amount": 10609.0, "count": 2}, {"district": "静安区", "plate": "大宁板块", "amount": 8667.0, "count": 1}, {"district": "宝山区", "plate": "淞南板块", "amount": 8118.0, "count": 1}, {"district": "闵行区", "plate": "莘庄板块", "amount": 7767.0, "count": 1}, {"district": "静安区", "plate": "曹家渡板块", "amount": 6667.0, "count": 1}, {"district": "徐汇区", "plate": "徐家汇板块", "amount": 6478.0, "count": 1}, {"district": "长宁区", "plate": "天山板块", "amount": 6000.0, "count": 1}, {"district": "奉贤区", "plate": "南桥板块", "amount": 3633.0, "count": 1}], "顾家家居": [{"district": "闵行区", "plate": "浦江镇", "amount": 461939.0, "count": 34}, {"district": "浦东新区", "plate": "康桥板块", "amount": 78107.0, "count": 6}, {"district": "闵行区", "plate": "梅陇板块", "amount": 76353.0, "count": 6}, {"district": "浦东新区", "plate": "三林板块", "amount": 61699.0, "count": 3}, {"district": "闵行区", "plate": "吴泾板块", "amount": 51487.0, "count": 5}, {"district": "奉贤区", "plate": "南桥板块", "amount": 39598.0, "count": 3}, {"district": "嘉定区", "plate": "安亭板块", "amount": 32398.0, "count": 2}, {"district": "浦东新区", "plate": "金桥板块", "amount": 27798.0, "count": 2}, {"district": "闵行区", "plate": "春申板块", "amount": 23000.0, "count": 2}, {"district": "闵行区", "plate": "古美板块", "amount": 21699.0, "count": 3}, {"district": "崇明区", "plate": "崇明新城", "amount": 19083.0, "count": 2}, {"district": "闵行区", "plate": "颛桥板块", "amount": 15197.0, "count": 1}, {"district": "闵行区", "plate": "莘庄板块", "amount": 13900.0, "count": 1}, {"district": "闵行区", "plate": "七宝板块", "amount": 12564.0, "count": 1}, {"district": "嘉定区", "plate": "南翔板块", "amount": 12000.0, "count": 1}, {"district": "徐汇区", "plate": "徐家汇板块", "amount": 11500.0, "count": 1}, {"district": "嘉定区", "plate": "嘉定新城", "amount": 10000.0, "count": 1}, {"district": "静安区", "plate": "共和新路板块", "amount": 9800.0, "count": 1}, {"district": "嘉定区", "plate": "江桥板块", "amount": 9500.0, "count": 1}, {"district": "徐汇区", "plate": "漕河泾板块", "amount": 9200.0, "count": 1}, {"district": "浦东新区", "plate": "惠南板块", "amount": 9083.0, "count": 1}, {"district": "松江区", "plate": "九亭板块", "amount": 9040.0, "count": 1}, {"district": "金山区", "plate": "金山新城", "amount": 7999.0, "count": 1}, {"district": "浦东新区", "plate": "高行板块", "amount": 6200.0, "count": 1}, {"district": "宝山区", "plate": "大场板块", "amount": 4500.0, "count": 1}, {"district": "杨浦区", "plate": "东外滩板块", "amount": 4111.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 4000.0, "count": 1}], "左右": [{"district": "闵行区", "plate": "浦江镇", "amount": 399427.0, "count": 41}, {"district": "奉贤区", "plate": "南桥板块", "amount": 220597.0, "count": 10}, {"district": "浦东新区", "plate": "三林板块", "amount": 181336.0, "count": 31}, {"district": "浦东新区", "plate": "北蔡板块", "amount": 64642.0, "count": 8}, {"district": "闵行区", "plate": "梅陇板块", "amount": 53000.0, "count": 5}, {"district": "浦东新区", "plate": "周浦板块", "amount": 50215.0, "count": 5}, {"district": "闵行区", "plate": "吴泾板块", "amount": 44850.0, "count": 5}, {"district": "浦东新区", "plate": "康桥板块", "amount": 30620.0, "count": 5}, {"district": "浦东新区", "plate": "航头板块", "amount": 23000.0, "count": 2}, {"district": "嘉定区", "plate": "江桥板块", "amount": 20000.0, "count": 2}, {"district": "松江区", "plate": "九亭板块", "amount": 20000.0, "count": 2}, {"district": "浦东新区", "plate": "川沙板块", "amount": 11500.0, "count": 1}, {"district": "闵行区", "plate": "春申板块", "amount": 10688.0, "count": 1}, {"district": "杨浦区", "plate": "控江路板块", "amount": 10000.0, "count": 1}, {"district": "浦东新区", "plate": "花木板块", "amount": 7100.0, "count": 1}, {"district": "青浦区", "plate": "青浦新城", "amount": 6823.0, "count": 1}, {"district": "浦东新区", "plate": "惠南板块", "amount": 6118.0, "count": 1}, {"district": "黄浦区", "plate": "打浦桥板块", "amount": 4000.0, "count": 1}, {"district": "长宁区", "plate": "新华板块", "amount": 1015.0, "count": 1}, {"district": "静安区", "plate": "中兴路板块", "amount": 1002.0, "count": 1}], "三菱电机": [{"district": "闵行区", "plate": "浦江镇", "amount": 356121.0, "count": 51}, {"district": "杨浦区", "plate": "五角场板块", "amount": 115222.0, "count": 2}, {"district": "闵行区", "plate": "莘庄板块", "amount": 111990.0, "count": 14}, {"district": "闵行区", "plate": "梅陇板块", "amount": 78947.0, "count": 7}, {"district": "浦东新区", "plate": "周浦板块", "amount": 57622.0, "count": 8}, {"district": "浦东新区", "plate": "三林板块", "amount": 56834.0, "count": 7}, {"district": "浦东新区", "plate": "唐镇板块", "amount": 50000.0, "count": 1}, {"district": "闵行区", "plate": "吴泾板块", "amount": 32911.0, "count": 6}, {"district": "普陀区", "plate": "真如板块", "amount": 29796.0, "count": 2}, {"district": "徐汇区", "plate": "徐家汇板块", "amount": 27734.0, "count": 3}, {"district": "松江区", "plate": "松江新城板块", "amount": 22795.0, "count": 3}, {"district": "宝山区", "plate": "淞宝板块", "amount": 20469.0, "count": 3}, {"district": "闵行区", "plate": "春申板块", "amount": 20247.0, "count": 5}, {"district": "松江区", "plate": "新桥板块", "amount": 16800.0, "count": 1}, {"district": "浦东新区", "plate": "金桥板块", "amount": 13646.0, "count": 2}, {"district": "奉贤区", "plate": "奉城板块", "amount": 13500.0, "count": 1}, {"district": "浦东新区", "plate": "祝桥板块", "amount": 10230.0, "count": 2}, {"district": "徐汇区", "plate": "华泾板块", "amount": 9646.0, "count": 2}, {"district": "松江区", "plate": "九亭板块", "amount": 7982.0, "count": 2}, {"district": "闵行区", "plate": "古美板块", "amount": 6500.0, "count": 1}, {"district": "普陀区", "plate": "宜川板块", "amount": 6200.0, "count": 1}, {"district": "黄浦区", "plate": "半淞园板块", "amount": 5800.0, "count": 1}, {"district": "奉贤区", "plate": "南桥板块", "amount": 5700.0, "count": 1}, {"district": "浦东新区", "plate": "洋泾板块", "amount": 5080.0, "count": 2}, {"district": "浦东新区", "plate": "浦东核心", "amount": 4700.0, "count": 1}, {"district": "徐汇区", "plate": "龙华板块", "amount": 4380.0, "count": 1}, {"district": "浦东新区", "plate": "航头板块", "amount": 3600.0, "count": 1}, {"district": "普陀区", "plate": "桃浦板块", "amount": 2900.0, "count": 1}, {"district": "闵行区", "plate": "颛桥板块", "amount": 2600.0, "count": 1}, {"district": "闵行区", "plate": "华漕板块", "amount": 2400.0, "count": 1}]};
+
+// ====== 模态弹窗函数 ======
+var currentBrand = '';
+
+function fmoney(v) { return '¥' + (v/10000).toFixed(0) + '万'; }
+function fnum(v) { return v.toLocaleString(); }
+
+// 区→板块下钻
+function showDistrictModal(district) {
+  var plates = districtPlates[district] || [];
+  var totalAmt = 0, totalCnt = 0, totalNew = 0, totalNewAmt = 0, totalOld = 0, totalOldAmt = 0;
+  plates.forEach(function(p) {
+    totalAmt += p.amount; totalCnt += p.count;
+    totalNew += p.new_count; totalNewAmt += p.new_amount;
+    totalOld += p.old_count; totalOldAmt += p.old_amount;
+  });
+
+  document.getElementById('districtModalTitle').textContent = district + ' · 板块明细';
+  document.getElementById('districtModalSummary').innerHTML =
+    '<strong>' + fnum(totalCnt) + '</strong>笔订单 · 总金额 <strong>' + fmoney(totalAmt) + '</strong>'
+    + ' · 新房 ' + fnum(totalNew) + '笔/' + fmoney(totalNewAmt)
+    + ' · 二手房 ' + fnum(totalOld) + '笔/' + fmoney(totalOldAmt);
+
+  var tbody = document.querySelector('#districtModalTable tbody');
+  tbody.innerHTML = '';
+  if (plates.length === 0) {
+    document.getElementById('districtModalTable').style.display = 'none';
+    document.getElementById('districtModalEmpty').style.display = 'block';
+  } else {
+    document.getElementById('districtModalTable').style.display = '';
+    document.getElementById('districtModalEmpty').style.display = 'none';
+    plates.forEach(function(p) {
+      tbody.innerHTML += '<tr><td>' + p.plate + '</td><td class="amt">' + fnum(p.count) + '</td><td class="amt">' + fmoney(p.amount) + '</td><td class="amt">' + fnum(p.new_count) + '</td><td class="amt">' + fmoney(p.new_amount) + '</td><td class="amt">' + fnum(p.old_count) + '</td><td class="amt">' + fmoney(p.old_amount) + '</td></tr>';
+    });
+  }
+  document.getElementById('districtModal').classList.add('active');
+}
+
+function closeDistrictModal() {
+  document.getElementById('districtModal').classList.remove('active');
+}
+
+// 品牌下钻
+function showBrandModal(brand) {
+  currentBrand = brand;
+  document.getElementById('brandModalTitle').textContent = brand + ' · 销售分布';
+  var bd = brandDistricts[brand];
+  if (bd && bd.length > 0) {
+    var total = bd.reduce(function(s, d) { return s + d.amount; }, 0);
+    document.getElementById('brandModalSummary').innerHTML =
+      '总销售额 <strong>' + fmoney(total) + '</strong> · 覆盖 <strong>' + bd.length + '</strong> 个区';
+    document.getElementById('brandModalEmpty').style.display = 'none';
+  } else {
+    document.getElementById('brandModalSummary').innerHTML = '';
+    document.getElementById('brandModalEmpty').style.display = 'block';
+  }
+  switchBrandTab('district');
+  document.getElementById('brandModal').classList.add('active');
+}
+
+function closeBrandModal() {
+  document.getElementById('brandModal').classList.remove('active');
+}
+
+function switchBrandTab(tab) {
+  var bt = document.getElementById('brandModalTableDistrict');
+  var bp = document.getElementById('brandModalTablePlate');
+  var td = document.getElementById('brandTabDistrict');
+  var tp = document.getElementById('brandTabPlate');
+  if (tab === 'district') {
+    bt.style.display = ''; bp.style.display = 'none';
+    td.classList.add('active'); tp.classList.remove('active');
+    renderBrandDistrict();
+  } else {
+    bt.style.display = 'none'; bp.style.display = '';
+    td.classList.remove('active'); tp.classList.add('active');
+    renderBrandPlate();
+  }
+}
+
+function renderBrandDistrict() {
+  var bd = brandDistricts[currentBrand] || [];
+  var total = bd.reduce(function(s, d) { return s + d.amount; }, 0);
+  var tbody = document.querySelector('#brandModalTableDistrict tbody');
+  tbody.innerHTML = '';
+  if (bd.length === 0) {
+    document.getElementById('brandModalEmpty').style.display = 'block';
+    return;
+  }
+  document.getElementById('brandModalEmpty').style.display = 'none';
+  bd.forEach(function(d) {
+    tbody.innerHTML += '<tr><td>' + d.district + '</td><td class="amt">' + fnum(d.count) + '</td><td class="amt">' + fmoney(d.amount) + '</td><td class="amt">' + (total>0 ? (d.amount/total*100).toFixed(1)+'%' : '-') + '</td></tr>';
+  });
+}
+
+function renderBrandPlate() {
+  var bp = brandPlates[currentBrand] || [];
+  var total = bp.reduce(function(s, p) { return s + p.amount; }, 0);
+  var tbody = document.querySelector('#brandModalTablePlate tbody');
+  tbody.innerHTML = '';
+  if (bp.length === 0) {
+    document.getElementById('brandModalEmpty').style.display = 'block';
+    return;
+  }
+  document.getElementById('brandModalEmpty').style.display = 'none';
+  bp.forEach(function(p) {
+    tbody.innerHTML += '<tr><td>' + p.district + '</td><td>' + p.plate + '</td><td class="amt">' + fnum(p.count) + '</td><td class="amt">' + fmoney(p.amount) + '</td><td class="amt">' + (total>0 ? (p.amount/total*100).toFixed(1)+'%' : '-') + '</td></tr>';
+  });
+}
+
+// 点击遮罩关闭
+document.getElementById('districtModal').addEventListener('click', function(e) {
+  if (e.target === this) closeDistrictModal();
+});
+document.getElementById('brandModal').addEventListener('click', function(e) {
+  if (e.target === this) closeBrandModal();
+});
+
+// ====== ECharts 图表 ======
+// 0. 各区订单数（用于tooltip）
+var districtCounts = [6,6,38,61,76,68,68,74,52,90,123,85,218,255,484,1306,3824];
+
+// 1. 各区销售额排名
+var chart1 = echarts.init(document.getElementById('chart_district'));
+chart1.setOption({
+  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: function(p) {
+    var idx = p[0].dataIndex;
+    var amt = p[0].value;
+    var cnt = districtCounts[idx] || 0;
+    var asp = cnt > 0 ? (amt/cnt) : 0;
+    return p[0].name + '<br/>销售额: ¥' + amt.toLocaleString() + '<br/>订单数: ' + cnt + '单<br/>客单价: ¥' + asp.toFixed(0) + '<br/>占比: ' + (amt/56467609.17*100).toFixed(1) + '%';
+  }},
+  grid: { left: '3%', right: '8%', bottom: '3%', top: '3%', containLabel: true },
+  xAxis: { type: 'value', axisLabel: { formatter: function(v) { return (v/10000).toFixed(0) + '万'; } } },
+  yAxis: { type: 'category', data: ['崇明区','金山区','青浦区','虹口区','松江区','宝山区','长宁区','静安区','嘉定区','黄浦区','杨浦区','普陀区','徐汇区','奉贤区','未知','浦东新区','闵行区'], axisLabel: { fontSize: 12, cursor: 'pointer', color: function(v) { return (v === '未知') ? '#999' : '#333'; } } },
+  series: [{
+    type: 'bar',
+    data: [38013,54351,235795,435463,476060,495941,553181,574521,599713,852862,1037309,1089661,2226831,2553604,3276586,10988862,30978856],
+    barWidth: '60%',
+    itemStyle: {
+      color: function(p) {
+        if (p.name === '未知') return '#bdbdbd';
+        var ratio = p.value / 30978856.180000007;
+        if (ratio > 0.5) return '#c62828';
+        if (ratio > 0.2) return '#ef6c00';
+        if (ratio > 0.05) return '#f9a825';
+        if (ratio > 0.01) return '#9ccc65';
+        return '#81c784';
+      },
+      borderRadius: [0, 4, 4, 0]
+    },
+    label: { show: true, position: 'right', formatter: function(p) { return '¥' + (p.value/10000).toFixed(0) + '万'; }, fontSize: 11 }
+  }]
+});
+// 柱状图也响应点击
+chart1.on('click', function(params) {
+  if (params.name && params.name !== '未知') {
+    showDistrictModal(params.name);
+  }
+});
+
+// 2. 板块排行
+var chart2 = echarts.init(document.getElementById('chart_plate'));
+var plateData = [{name:'浦江镇',value:21084116,count:2692,district:'闵行区'},{name:'吴泾板块',value:3121822,count:375,district:'闵行区'},{name:'三林板块',value:2869778,count:388,district:'浦东新区'},{name:'梅陇板块',value:2516819,count:322,district:'闵行区'},{name:'周浦板块',value:2030156,count:271,district:'浦东新区'},{name:'南桥板块',value:1673564,count:208,district:'奉贤区'},{name:'康桥板块',value:1252469,count:117,district:'浦东新区'},{name:'莘庄板块',value:1044863,count:102,district:'闵行区'},{name:'春申板块',value:762808,count:70,district:'闵行区'},{name:'航头板块',value:707780,count:62,district:'浦东新区'},{name:'金桥板块',value:562078,count:47,district:'浦东新区'},{name:'华泾板块',value:538926,count:65,district:'徐汇区'},{name:'北蔡板块',value:533053,count:60,district:'浦东新区'},{name:'颛桥板块',value:520747,count:58,district:'闵行区'},{name:'龙华板块',value:473016,count:26,district:'徐汇区'}];
+chart2.setOption({
+  tooltip: { trigger: 'item', formatter: function(p) { var cnt = p.data.count || 0; var asp = cnt > 0 ? (p.data.value/cnt) : 0; return p.data.district + ' · ' + p.data.name + '<br/>销售额: ¥' + p.data.value.toLocaleString() + '<br/>订单数: ' + cnt + '单<br/>客单价: ¥' + asp.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }},
+  series: [{
+    type: 'treemap', data: plateData.map(function(d) { return { name: d.name, value: d.value, count: d.count, district: d.district }; }),
+    roam: false, nodeClick: false, breadcrumb: { show: false },
+    label: { show: true, formatter: '{b}', fontSize: 12 },
+    upperLabel: { show: true, height: 22, color: '#fff' },
+    itemStyle: { borderColor: '#fff', borderWidth: 2, gapWidth: 2 },
+    levels: [{
+      itemStyle: { borderColor: '#fff', borderWidth: 2, gapWidth: 2 },
+      colorMappingBy: 'value', color: ['#1565c0','#1976d2','#1e88e5','#42a5f5','#64b5f6','#90caf9','#bbdefb']
+    }]
+  }]
+});
+// 板块点击事件
+chart2.on('click', function(params) {
+  if (params.data && params.data.district) {
+    showDistrictModal(params.data.district);
+  }
+});
+
+// 3. 新房 vs 二手房
+var chart3 = echarts.init(document.getElementById('chart_new_old'));
+chart3.setOption({
+  tooltip: { trigger: 'item', formatter: function(p) { return p.name + '<br/>金额: ¥' + p.value.toLocaleString() + '<br/>占比: ' + p.percent + '%'; }},
+  legend: { bottom: 10, left: 'center', itemWidth: 12, itemHeight: 12 },
+  series: [{
+    type: 'pie', radius: ['40%', '65%'], center: ['50%', '45%'], avoidLabelOverlap: true,
+    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+    label: { show: true, formatter: function(p) { return p.name + '\n¥' + (p.value/10000).toFixed(0) + '万 (' + p.percent + '%)'; }, fontSize: 12 },
+    data: [
+      { value: 50150248, name: '二手房', itemStyle: { color: '#ff9800' } },
+      { value: 6317361, name: '新房(2025-2026交付)', itemStyle: { color: '#1565c0' } },
+      { value: 9616882, name: '自提(无地址)', itemStyle: { color: '#9e9e9e' } },
+    ]
+  }]
+});
+
+// 4. 月度趋势
+var chart4 = echarts.init(document.getElementById('chart_month'));
+chart4.setOption({
+  tooltip: { trigger: 'axis', formatter: function(p) { var amt = p[0].value; var cnt = p[1].value; var asp = cnt > 0 ? (amt/cnt) : 0; return p[0].name + '<br/>销售额: ¥' + amt.toLocaleString() + '<br/>订单数: ' + cnt + '单<br/>客单价: ¥' + asp.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ','); } },
+  legend: { data: ['销售额', '订单数'], top: 5 },
+  grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+  xAxis: { type: 'category', data: ['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06'] },
+  yAxis: [
+    { type: 'value', name: '销售额', position: 'left', axisLabel: { formatter: function(v) { return (v/10000).toFixed(0) + '万'; } } },
+    { type: 'value', name: '订单数', position: 'right' }
+  ],
+  series: [
+    { name: '销售额', type: 'bar', data: [6838080,13690409,9040675,7448692,16069053,12997583], barWidth: '40%',
+      itemStyle: { color: '#1a237e', borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: 'top', formatter: function(p) { return (p.value/10000).toFixed(0)+'万'; }, fontSize: 10 }
+    },
+    { name: '订单数', type: 'line', yAxisIndex: 1, data: [2108,1212,2561,2638,2674,2370],
+      smooth: true, lineStyle: { width: 3, color: '#e65100' }, itemStyle: { color: '#e65100' }, symbolSize: 8 }
+  ]
+});
+
+// 5. 品牌排行 (可点击下钻)
+var chart5 = echarts.init(document.getElementById('chart_brand'));
+var brandNames = ['三菱电机','左右','顾家家居','博世','九牧','芝华仕','莫干山','TOTO','方太','怡口','大金','老板','兔宝宝','KOHLER科勒','喜临门'];
+var brandValues = [1251828,1254808,1609283,1673732,1797386,1854509,1950907,1961883,1967206,2024435,2052377,2125657,2255132,2538932,2712482];
+var brandCounts = [138,142,89,153,216,232,81,261,194,255,211,290,70,322,249];
+chart5.setOption({
+  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, formatter: function(p) { var idx = p[0].dataIndex; var amt = p[0].value; var cnt = brandCounts[idx]; var asp = cnt > 0 ? (amt/cnt) : 0; return p[0].name + '<br/>销售额: ¥' + amt.toLocaleString() + '<br/>订单数: ' + cnt + '单<br/>客单价: ¥' + asp.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '<br/><span style=color:#999>点击查看分布</span>'; } },
+  grid: { left: '3%', right: '12%', bottom: '3%', top: '3%', containLabel: true },
+  xAxis: { type: 'value', axisLabel: { formatter: function(v) { return (v/10000).toFixed(0) + '万'; } } },
+  yAxis: { type: 'category', data: brandNames, axisLabel: { fontSize: 11 } },
+  series: [{
+    type: 'bar', data: brandValues, barWidth: '55%', cursor: 'pointer',
+    itemStyle: {
+      color: function(p) { var colors = ['#1565c0','#1976d2','#1e88e5','#2196f3','#42a5f5','#64b5f6','#90caf9','#bbdefb','#e3f2fd','#c62828','#ef6c00','#f9a825','#9ccc65','#66bb6a','#26a69a']; return colors[p.dataIndex % colors.length]; },
+      borderRadius: [0, 4, 4, 0]
+    },
+    label: { show: true, position: 'right', formatter: function(p) { return '¥'+(p.value/10000).toFixed(0)+'万'; }, fontSize: 10 }
+  }]
+});
+// 品牌点击事件
+chart5.on('click', function(params) {
+  if (params.name) {
+    showBrandModal(params.name);
+  }
+});
+
+// 6. 新房项目分析
+var chart6 = echarts.init(document.getElementById('chart_new_projects'));
+chart6.setOption({
+  tooltip: { trigger: 'item', formatter: function(p) { var cnt = p.data.count || 0; var asp = cnt > 0 ? (p.value/cnt) : 0; return p.name + '<br/>金额: ¥' + p.value.toLocaleString() + '<br/>订单数: ' + cnt + '单<br/>客单价: ¥' + asp.toFixed(0) + '<br/>占比: ' + p.percent + '%'; }},
+  legend: { orient: 'vertical', right: 10, top: 'center', itemWidth: 12, itemHeight: 12 },
+  series: [{
+    type: 'pie', radius: ['35%', '60%'], center: ['40%', '50%'],
+    itemStyle: { borderColor: '#fff', borderWidth: 2 },
+    label: { formatter: function(p) { return p.name + ': ¥' + (p.value/10000).toFixed(0) + '万 (' + p.percent + '%)'; }, fontSize: 11 },
+    data: [
+      { value: 2829692, name: '招商中旅揽阅', count: 250, itemStyle: { color: '#c62828' } },
+      { value: 1390561, name: '大华星曜', count: 137, itemStyle: { color: '#1565c0' } },
+      { value: 348495, name: '保利光合', count: 37, itemStyle: { color: '#2e7d32' } },
+      { value: 326207, name: '华润映江润府', count: 22, itemStyle: { color: '#6a1b9a' } },
+      { value: 292147, name: '象屿江湾悦府', count: 35, itemStyle: { color: '#e65100' } },
+      { value: 263678, name: '嘉俊庭', count: 26, itemStyle: { color: '#00838f' } },
+      { value: 169548, name: '新杨思·上园', count: 14, itemStyle: { color: '#558b2f' } },
+      { value: 151830, name: '中国铁建万科朗拾花语', count: 10, itemStyle: { color: '#ad1457' } },
+      { value: 545203, name: '其他新房项目', count: 58, itemStyle: { color: '#78909c' } }
+    ]
+  }]
+});
+
+// 响应式
+window.addEventListener('resize', function() {
+  chart1.resize(); chart2.resize(); chart3.resize(); chart4.resize(); chart5.resize(); chart6.resize();
+});
+</script>
+</body>
+</html>
